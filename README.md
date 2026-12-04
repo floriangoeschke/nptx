@@ -83,17 +83,20 @@ sculpture at 12 hours a minute.
 
 The sculpture is **silent until someone touches it**. Each of the four
 pulled triangles is a panel with a piezo and an exciter, its own feedback
-loop. A knock on a panel opens a window in which that panel's feedback rings — through resonators
-from Alberto de Campo's **Polyharpye** (xCoAx 2020), held in check by **CoFlo** (complexity-controlled
-feedback gain: when the loop locks onto one tone, the gain comes down) —
-then dies away. The data never plays notes: each 12-hour run sends a
-*context*, and that shapes how the feedback may behave:
+loop. A knock on a panel opens a window in which that panel's own feedback
+rings, held in check by **CoFlo** (complexity-controlled feedback gain:
+when the loop locks onto one tone, the gain comes down), then dies away.
+That is the default: the panels and CoFlo only. ⚙ → *Sound: with
+Florian's voices* adds three resonator voices (bar, skin, wire) to the
+loop, inspired by Alberto de Campo's *Polyharpye*. The data never plays
+notes: each 12-hour run sends a *context*, and that shapes how the
+feedback may behave:
 
 | From the run | Shapes |
 |---|---|
 | openness | loop gain and how long a touch rings: closed at first, it barely answers |
-| the kind of hour now | which resonator leads (quiet → rings, in between → tabla, busy → comb) and its bands |
-| today's mix of kinds | the mix of the three resonators |
+| the kind of hour now | with the voices: which one leads (quiet → bar, in between → skin, busy → wire) and their roots |
+| today's mix of kinds | with the voices: their mix |
 | novelty | CoFlo's threshold and a frequency shift: unusual days don't settle into one tone |
 | the pulls | the virtual panels' modes (on the real sculpture the strings' tension re-tunes the panels) |
 

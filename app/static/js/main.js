@@ -537,6 +537,8 @@ function openSettings() {
   $("showDays").value = S.meta.show_days ?? 14;
   $("glide").value = S.meta.glide_s ?? 60;
   $("moves").value = S.meta.moves === "live" ? "live" : "runs";
+  $("voices").value = S.meta.voices === "florian" ? "florian" : "none";
+  $("voices").closest("label").hidden = S.backend.kind !== "local";   // sound runs only in the local app
   $("resetDemo").hidden = S.backend.kind !== "demo";
   $("newShow").hidden = S.backend.kind !== "local";
   $("settingsDlg").showModal();
@@ -546,7 +548,8 @@ async function saveSettings() {
   const times = $("runTimes").value.split(/[,\s]+/).filter((s) => /^\d{1,2}:\d{2}$/.test(s));
   if (!times.length) return toast("Run times look like 06:00, 18:00");
   const m = { run_times: times, show_days: Math.max(1, Number($("showDays").value) || 14), glide_s: Math.max(0, Number($("glide").value) || 0),
-              moves: $("moves").value === "live" ? "live" : "runs" };
+              moves: $("moves").value === "live" ? "live" : "runs",
+              voices: $("voices").value === "florian" ? "florian" : "none" };
   Object.assign(S.meta, m);
   await S.backend.saveSettings(m);
   $("settingsDlg").close();

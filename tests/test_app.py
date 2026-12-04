@@ -195,6 +195,15 @@ def test_runs_and_pose_reach_the_sound(tmp_path):
         assert addr == "/wx/context"
         d = dict(zip(args[0::2], args[1::2]))
         assert d["kind"] == 2.0 and d["openness"] == 0.4
+        assert d["voices"] == 0.0                    # default: panels + CoFlo only
+        # switching Florian's voices on in settings reaches SuperCollider at once
+        _post(base + "/api/settings", {"voices": "florian"})
+        addr, args = snd.sent[-1]
+        d = dict(zip(args[0::2], args[1::2]))
+        assert addr == "/wx/context" and d["voices"] == 1.0 and d["kind"] == 2.0
+        assert app.show.meta()["voices"] == "florian"
+        _post(base + "/api/settings", {"voices": "bogus"})
+        assert app.show.meta()["voices"] == "florian"
         app._on_line("BODY 0.1 0.2 0.3 0.4 moving=1 homed=1 found=15")
         assert snd.sent[-1] == ("/wx/pose", (0.1, 0.2, 0.3, 0.4))
         assert _post(base + "/api/touch", {})["ok"] is True

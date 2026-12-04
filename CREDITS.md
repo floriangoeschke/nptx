@@ -36,12 +36,13 @@
   Overholt, Alice Eldridge, *Shaping the behaviour of feedback instruments
   with complexity-controlled gain dynamics*, NIME 2020. Complexity measured
   with random projection (Chris Kiefer, SMC 2023).
-- **Polyharpye** — Alberto de Campo, *Polyharpye Reclaimed*, xCoAx 2020
-  (<https://2020.xcoax.org/adc/>): an Xstrument whose resonating processes
-  are informed by piezo pickups on suspended strings. The three resonator
-  voices in `sc/weathering_sound.scd` (ringPaz, tabloid, sitar) are
-  Alberto de Campo's Polyharpye code, here fed by the panels' own piezos
-  instead of played. ☐ licence of this code to confirm with Alberto de Campo.
+- The optional resonator voices in `sc/weathering_sound.scd` (bar, skin,
+  wire; off by default) are by Florian Goeschke, written with Claude from
+  textbook modal physics (free-free bar modes, circular-membrane Bessel
+  zeros, detuned delay-line strings). Inspired by **Polyharpye** — Alberto
+  de Campo, *Polyharpye Reclaimed*, xCoAx 2020
+  (<https://2020.xcoax.org/adc/>): playing sound sources through a network
+  of resonators. No Polyharpye code is used.
 - The app's shape (browser over Web Serial, firmware installed from the
   page, ESP-NOW boards that find each other) follows Miguel's
   [calum-organ](https://github.com/mCrozzoli/calum-organ).
@@ -68,5 +69,4 @@ Sensirion SCD30 (or SCD41), ROBOTIS Dynamixel XL430-W250, ESP32
 ## Licence
 
 ☐ To be decided with Florian. Until then all rights are reserved, except
-the third-party parts above under their own licences (the Polyharpye voices:
-☐ as Alberto de Campo grants).
+the third-party parts above under their own licences.
