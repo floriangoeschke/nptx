@@ -16,11 +16,7 @@
     <button data-view="setup">Setup</button>
     <button data-view="boards">Boards</button>
   </nav>
-  <div class="status" id="status">
-    <span id="statusText"><span class="dot"></span>Not connected</span>
-    <span id="nodes"></span>
-  </div>
-  <button id="connectBtn" class="primary">Connect</button>
+  <div class="status" id="status"></div>
   <button id="termBtn" class="quiet" title="Terminal: what each board sends and receives">&gt;_</button>
   <button id="settingsBtn" class="quiet" title="Settings">⚙</button>
   <button id="quitBtn" class="quiet" hidden>Quit</button>
@@ -189,7 +185,7 @@
         <li><b>Computer off or crashed:</b> double-click <code>Weathering.command</code>. The show reopens where it was; a run that was missed happens at once. The sculpture kept its shape meanwhile, and the sensor box kept about a day of readings and sends them now.</li>
         <li><b>For weeks unattended</b> (Mac mini): System Settings → Energy → <i>Start up automatically after a power failure</i>; add <code>Weathering.command</code> to Login Items; turn off sleep.</li>
       </ol>
-      <p class="dim">No sensor yet? Click <b>Connect → Demo</b>: readings from a pretend room, as fast as you like. Without a hub only the twin moves; with the hub connected, the real sculpture follows (the readings go to a separate show, <i>test</i>).</p>
+      <p class="dim">No sensor yet? Click <b>sensor</b> in the top bar → <b>Demo</b>: readings from a pretend room, as fast as you like. Without a hub only the twin moves; with the hub connected, the real sculpture follows (the readings go to a separate show, <i>test</i>).</p>
     </div>
   </section>
 
@@ -199,8 +195,8 @@
       <h2>Boards</h2>
       <p class="dim" id="boardsIntro">Plug one ESP32 in by USB, then click <b>Connect a board</b>. Install its part, change its settings, test it. One board at a time.</p>
       <p id="noSerial" class="dim" hidden>Setting up boards needs <b>Chrome</b> or <b>Edge</b> on a computer.</p>
-      <p id="hubBusy" class="dim" hidden>The app is holding the hub's USB port. To set up the hub itself, click <b>Connect → Disconnect</b> first.</p>
-      <div class="row"><button id="boardConnect" class="primary">Connect a board…</button><span id="boardWhat" class="dim"></span></div>
+      <p id="hubBusy" class="dim" hidden>The app is holding the hub's USB port. To set up the hub itself, click <b>hub</b> in the top bar → <b>Disconnect</b> first.</p>
+      <div class="row"><button id="boardConnect" class="primary">Connect a board…</button> <button id="boardForget" hidden title="Done with this board">Disconnect</button><span id="boardWhat" class="dim"></span></div>
 
       <div class="card" id="boardCard" hidden>
         <div id="boardInfo"></div>
@@ -275,12 +271,6 @@
 </div>
 
 <!-- ============================================================ DIALOGS -->
-<dialog id="connectDlg">
-  <h2>Connect</h2>
-  <div class="choices" id="connectChoices"></div>
-  <div class="row"><button id="connectClose" class="quiet">Close</button></div>
-</dialog>
-
 <dialog id="settingsDlg">
   <h2>Settings</h2>
   <label>Show <span id="showName" class="dim"></span></label>
@@ -309,6 +299,7 @@
   <div class="row"><button id="helpClose" class="quiet">Close</button></div>
 </dialog>
 
+<div class="pop" id="pop" hidden></div>
 <div class="toast" id="toast"></div>
 <script type="module" src="js/main.js"></script>
 </body>

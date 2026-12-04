@@ -13,7 +13,6 @@ import * as boards from "./boards.js";
 const $ = (id) => document.getElementById(id);
 const KIND_RGB = [[77, 147, 166], [191, 170, 110], [176, 74, 104]];
 const NEUTRAL = [120, 134, 146];
-const NODE_STALE_S = 30;
 // the cards: the four readings, then the taught mapping
 const CARDS = { ...ALGORITHMS, taught: { label: "MLP", about: "Your own mapping, learned from shapes you teach on the twin (Teach…)." },
   test: { label: "Test", about: "Move the four strings by hand, on the twin and (if you tick Move sculpture) on the sculpture." } };
@@ -89,7 +88,7 @@ function onEvent(ev) {
     if (ev.lost) toast("The hub was unplugged");
     // (re)connected: make sure the sculpture holds the current shape
     if (S.connected && !was && S.sentPose) setTimeout(() => sendPose(S.sentPose), 1200);
-    if (S.connected && !was && S.wantSim) { S.wantSim = false; setTimeout(startSim, 300); }   // from the demo: keep its sensor
+    if (S.connected && !was && S.backend?.kind !== "demo") setTimeout(() => S.backend.send("NODES"), 600);   // which boards the hub hears now
     renderStatus();
   } else if (ev.type === "line") {
     term.add(lineBoard(ev.line, "in"), "in", ev.line, ev.ignored ? "ign" : ev.sim ? "sim" : "");
@@ -103,10 +102,10 @@ function handleLine(line, replay = false) {
   if (!ev) return;
   switch (ev.type) {
     case "reading": if (!replay) addReading(ev.reading); break;
-    case "body": S.nodes.body = { ...(S.nodes.body || {}), seen: Date.now() }; S.body = ev.pose; S.bodyHomed = ev.homed; S.bodyFound = ev.found; renderBody(ev.moving); renderStatus(); break;
-    case "node": S.nodes[ev.role] = { seen: Date.now(), fw: ev.fw }; renderStatus(); break;
-    case "lost": if (S.nodes[ev.role]) S.nodes[ev.role].seen = 0; renderStatus(); break;
-    case "boot": S.nodes.hub = { seen: Date.now(), fw: ev.fw }; renderStatus(); break;
+    case "body": heard("body"); S.body = ev.pose; S.bodyHomed = ev.homed; S.bodyFound = ev.found; renderBody(ev.moving); renderStatus(); break;
+    case "node": heard(ev.role, ev.fw); renderStatus(); break;
+    case "lost": if (S.nodes[ev.role]) S.nodes[ev.role].alive = false; renderStatus(); break;
+    case "boot": heard("hub", ev.fw); renderStatus(); break;
     case "log": if (ev.text.startsWith("(sound) ")) { S.sound = ev.text.slice(8).trim(); renderStatus(); } break;
     // a newer pose NAKs the one still in flight: only the current one matters
     case "nak": if (!replay && ev.seq === S.seq) toast("The sculpture didn't answer (power? range?)"); break;
@@ -123,12 +122,19 @@ function addReading(r) {
     S.readings.push(r);
     S.readings.sort((a, b) => a.unix - b.unix);      // a backlog reading arriving late
   } else S.readings.push(r);
-  S.nodes.sensor = { ...(S.nodes.sensor || {}), seen: Date.now() };
+  if (!S.sim) heard("sensor");
   S.backend.addReading(r).catch(() => toast("Couldn't save a reading"));
   renderRoom();
   renderOverlay();
   maybeRun();
   maybeLive();
+}
+
+// A board is heard from its NODE line (or a reading / position) until the hub
+// says LOST: the hub hears every board's hello every 3 s and only speaks up
+// when that changes, so silence means "still there".
+function heard(role, fw) {
+  S.nodes[role] = { ...(S.nodes[role] || {}), alive: true, seen: Date.now(), ...(fw ? { fw } : {}) };
 }
 
 // ================================================================ runs
@@ -315,25 +321,24 @@ function renderStatus() {
   const b = S.backend;
   const demo = b?.kind === "demo";
   const hubOk = !demo && S.connected;
-  const item = (cls, label, title) => `<span title="${title}"><span class="dot ${cls}"></span>${label}</span>`;
-  const fresh = (role) => S.nodes[role] && (Date.now() - S.nodes[role].seen) / 1000 < (role === "sensor" ? Math.max(NODE_STALE_S, 2.5 * 300) : NODE_STALE_S * 4);
-  // ● hub ● sensor/demo ● sculpture: the demo stands in for the sensor only
-  $("statusText").innerHTML = item(hubOk ? "ok" : b?.kind === "local" ? "warn" : "", "hub",
-    hubOk ? `hub connected${b.kind === "serial" ? " (USB, this browser)" : ""}` : "no hub connected");
+  const fresh = (role) => !!S.nodes[role]?.alive;
+  // ● hub ● sensor/demo ● sculpture: each one is clicked to connect / choose
+  const pill = (part, cls, label, title) => `<button class="pill" data-part="${part}" title="${title}"><span class="dot ${cls}"></span>${label}</button>`;
+  const hub = pill("hub", hubOk ? "ok" : b?.kind === "local" ? "warn" : "", "hub",
+    hubOk ? `hub connected${b.kind === "serial" ? " (USB, this browser)" : ""} · click for options` : "no hub connected · click to connect");
   const speed = (S.sim || b)?.speed;
   const sensor = demo || S.sim
-    ? item("ok", `demo ×${speed}`, `demo sensor: readings from a pretend room${S.sim ? "; the sensor box's readings are ignored" : ""}`)
-    : item(hubOk && fresh("sensor") ? "ok" : "", "sensor", "sensor box");
+    ? pill("sensor", "ok", `demo ×${speed}`, `demo: readings from a pretend room${S.sim ? "; the sensor box's readings are ignored" : ""} · click to choose`)
+    : pill("sensor", hubOk && fresh("sensor") ? "ok" : "", "sensor", "sensor box · click to choose sensor or demo");
   let body;
-  if (!hubOk) body = item("", "sculpture", "no sculpture connected: only the twin moves");
+  if (!hubOk) body = pill("body", "", "sculpture", "reached through the hub: connect the hub first");
   else {
     const ok = fresh("body");
     const lame = ok && (!S.bodyHomed || S.bodyFound !== 15);
-    const why = !S.bodyHomed ? "the sculpture needs Set slack (Boards)" : `motors answering: ${[0, 1, 2, 3].filter((k) => S.bodyFound & (1 << k)).map((k) => k + 1).join(", ") || "none"}`;
-    body = item(lame ? "warn" : ok ? "ok" : "", "sculpture", lame ? why : "sculpture");
+    body = pill("body", lame ? "warn" : ok ? "ok" : "", "sculpture", `${lame ? (!S.bodyHomed ? "needs calibrating" : "a motor is silent") : ok ? "sculpture heard" : "sculpture not heard"} · click for options`);
   }
-  $("nodes").innerHTML = `${sensor} ${body}`;
-  $("connectBtn").textContent = S.connected && b?.kind !== "demo" ? "Connected" : "Connect";
+  $("status").innerHTML = `${hub}${sensor}${body}`;
+  for (const el of $("status").querySelectorAll(".pill")) el.onclick = (e) => { e.stopPropagation(); MENUS[el.dataset.part](el); };
   if (b?.kind === "local" && S.sound) $("soundState").textContent = { ready: "sound on", starting: "sound starting…", missing: "no SuperCollider: silent", off: "sound off", stopped: "sound stopped",
     rates: "no sound: sound card in and out at different sample rates (Audio MIDI Setup)", failed: "no sound: the sound card didn't start (see sound.log)" }[S.sound] || "";
 }
@@ -458,8 +463,8 @@ function renderBody(moving) {
 // ================================================================== ui
 function wireUi() {
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => showView(b.dataset.view);
-  $("connectBtn").onclick = openConnect;
-  $("connectClose").onclick = () => $("connectDlg").close();
+  addEventListener("click", (e) => { if (!$("pop").hidden && !e.target.closest("#pop")) closePop(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
   $("settingsBtn").onclick = openSettings;
   $("settingsClose").onclick = () => $("settingsDlg").close();
   $("saveSettings").onclick = saveSettings;
@@ -538,43 +543,92 @@ function showView(v) {
   if (v === "boards") renderBoardsIntro();
 }
 
-function choice(title, small, fn) {
-  const b = document.createElement("button");
-  b.innerHTML = `${title}<small>${small}</small>`;
-  b.onclick = async () => { $("connectDlg").close(); try { await fn(); } catch (e) { toast(e.message || String(e)); } };
-  return b;
+// ================================================================ menus
+// Each dot in the top bar opens a small menu under it.
+function openPop(anchor, items) {
+  const pop = $("pop");
+  pop.innerHTML = "";
+  for (const it of items) {
+    if (it.info) { pop.append(Object.assign(document.createElement("p"), { className: "dim", innerHTML: it.info })); continue; }
+    const btn = document.createElement("button");
+    btn.innerHTML = `${it.on ? "✓ " : ""}${it.label}${it.small ? `<small>${it.small}</small>` : ""}`;
+    btn.disabled = !!it.disabled;
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      closePop();
+      try { await it.fn(); } catch (err) { if (err?.name !== "NotFoundError") toast(err.message || String(err)); }
+    };
+    pop.append(btn);
+  }
+  const r = anchor.getBoundingClientRect();
+  pop.hidden = false;
+  pop.style.top = `${r.bottom + 6}px`;
+  pop.style.left = `${Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left))}px`;
+}
+function closePop() { $("pop").hidden = true; }
+
+const MENUS = {
+  async hub(anchor) {
+    const items = [];
+    if (S.local) {
+      const st = await S.backend.state();
+      const esp = st.ports.filter((p) => p.esp);
+      // no hub yet and exactly one ESP32 plugged in: connect straight away
+      if (!st.link.port && esp.length === 1) return connectLocal(esp[0].device);
+      for (const p of st.ports) {
+        const on = st.link.connected && st.link.port === p.device;
+        items.push({ on, label: `${p.esp ? "ESP32 · " : ""}${p.device}`, small: on ? "the hub is here" : p.label, fn: () => connectLocal(p.device) });
+      }
+      if (!st.ports.length) items.push({ info: "No USB ports: plug the hub in and click again." });
+      if (st.link.port) items.push({ label: "Disconnect", small: "frees its USB port (to set the hub up in Boards)", fn: () => S.backend.disconnect() });
+    } else if (SerialBackend.supported()) {
+      if (!(S.backend.kind === "serial" && S.connected)) return connectSerial();
+      items.push({ label: "Disconnect", small: "back to the demo, with only the twin moving", fn: disconnectSerial });
+    } else items.push({ info: "Connecting a hub needs Chrome or Edge on a computer." });
+    openPop(anchor, items);
+  },
+  sensor(anchor) {
+    const demo = S.backend.kind === "demo" || !!S.sim;
+    const hubOn = S.backend.kind !== "demo" && S.connected;
+    openPop(anchor, [
+      { on: !demo, label: "Sensor box", small: hubOn ? "the room's readings, through the hub" : "through the hub: connect the hub first",
+        disabled: !hubOn && !S.local, fn: () => (S.sim ? stopSim(true) : null) },
+      { on: demo, label: "Demo", small: hubOn ? "readings from a pretend room; the real hub and sculpture follow (in the show test)" : "readings from a pretend room; only the twin moves",
+        fn: () => (demo ? null : startSim()) },
+      { info: "Speed and +1 day: bottom left." },
+    ]);
+  },
+  body(anchor) {
+    const hubOn = S.backend.kind !== "demo" && S.connected;
+    const p = S.body || S.sentPose;
+    const motors = [0, 1, 2, 3].filter((k) => S.bodyFound & (1 << k)).map((k) => k + 1).join(", ") || "none";
+    openPop(anchor, [
+      { info: hubOn
+        ? `Reached by radio through the hub.<br>${S.bodyHomed ? "calibrated" : "<b>needs calibrating</b> (Set slack)"} · motors answering: ${motors}${p ? `<br>pulls ${p.map((a) => a.toFixed(2)).join(" · ")}` : ""}`
+        : "Reached by radio through the hub: connect the hub first. The twin shows what it would do." },
+      { label: "Test strings", small: "four sliders, one per string", fn: () => { showView("live"); openTest(); } },
+      { label: "Relax", small: "torque off: the structure opens by itself", disabled: !hubOn, fn: () => S.backend.send("RELAX") },
+      { label: "Calibrate…", small: "Boards → Sculpture motors (its ESP32 on USB)", fn: () => showView("boards") },
+    ]);
+  },
+};
+
+async function connectLocal(device) {
+  await S.backend.connect(device);
+  toast(`Connecting the hub on ${device}`);
 }
 
-async function openConnect() {
-  const box = $("connectChoices");
-  box.innerHTML = "";
-  if (S.local) {
-    const st = await new LocalBackend().state();
-    if (S.backend.kind !== "local") box.append(choice("Back to the installation", "the hub and the show on this computer", () => use(new LocalBackend())));
-    for (const p of st.ports) {
-      const on = st.link.connected && st.link.port === p.device;
-      box.append(choice(`${on ? "✓ " : ""}${p.esp ? "ESP32 · " : ""}${p.device}`, on ? "the hub is here" : p.label, async () => {
-        if (S.backend.kind !== "local") { S.wantSim = S.backend.kind === "demo"; await use(new LocalBackend()); }
-        await S.backend.connect(p.device);
-      }));
-    }
-    if (!st.ports.length) box.append(Object.assign(document.createElement("p"), { className: "dim", textContent: "No USB ports found: plug the hub in and open this again." }));
-    if (st.link.port) box.append(choice("Disconnect the hub", "frees its USB port (to set it up in Boards)", () => S.backend.disconnect()));
-  } else if (SerialBackend.supported()) {
-    if (!(S.backend.kind === "serial" && S.connected)) box.append(choice("Hub on USB", "pick the ESP32 in Chrome's list", async () => {
-      const port = await navigator.serial.requestPort();
-      const wasDemo = S.backend.kind === "demo";
-      await use(new SerialBackend(port));
-      if (wasDemo && S.connected) await startSim();     // the demo keeps standing in for the sensor
-    }));
-  } else {
-    box.append(Object.assign(document.createElement("p"), { className: "dim", textContent: "Connecting a hub needs Chrome or Edge on a computer." }));
-  }
-  const hubOn = S.backend.kind !== "demo" && S.connected;
-  if (hubOn) box.append(simChoice());
-  else box.append(choice(S.backend.kind === "demo" ? "✓ Demo" : "Demo", "readings from a pretend room, as fast as you like. Connect a hub too and the real hub and sculpture follow them",
-    async () => { await stopSim(false); await use(new DemoBackend(Number($("speed").value))); }));
-  $("connectDlg").showModal();
+// online: Chrome asks for the port; a demo running stays as the sensor
+async function connectSerial() {
+  const port = await navigator.serial.requestPort();
+  const wasDemo = S.backend.kind === "demo";
+  await use(new SerialBackend(port));
+  if (wasDemo && S.connected) await startSim();
+}
+
+async function disconnectSerial() {
+  await stopSim(false);
+  await use(new DemoBackend(Number($("speed").value)));
 }
 
 function openSettings() {
@@ -880,12 +934,6 @@ function wireTerm() {
 // ======================================================= pretend sensor
 // The real hub and sculpture, with readings from a pretend sensor box (the
 // demo's room) at any speed, kept in a separate show ("test").
-function simChoice() {
-  return S.sim
-    ? choice("Real sensor", `the sensor box's readings again, in the show "${S.simPrev || "show"}"; the test show stays`, () => stopSim(true))
-    : choice("Demo sensor", "the real hub and sculpture, with readings from a pretend room, as fast as you like (a separate show: test)", startSim);
-}
-
 async function startSim() {
   if (S.sim) return;
   S.simPrev = S.meta.name || null;
@@ -897,7 +945,7 @@ async function startSim() {
     onLine: (line) => S.backend.simReading(line) });
   S.sim.start();
   renderSimUi(); renderStatus();
-  toast("Demo sensor: readings from a pretend room; the real hub and sculpture follow them");
+  toast(S.connected ? "Demo: readings from a pretend room; the real hub and sculpture follow them" : "Demo: readings from a pretend room");
 }
 
 async function stopSim(reopen) {
@@ -928,7 +976,7 @@ async function reloadShow() {
 function renderSimUi() {
   const demo = S.backend?.kind === "demo";
   $("demoBanner").hidden = !demo && !S.sim;
-  $("demoBanner").textContent = demo ? "Demo · no hub: only the twin moves" : "Demo sensor · real hub and sculpture";
+  $("demoBanner").textContent = demo || !S.connected ? "Demo · no hub: only the twin moves" : "Demo · real hub and sculpture";
   $("demoCtl").hidden = !demo && !S.sim;
 }
 
@@ -954,7 +1002,14 @@ function wireBoards() {
     try {
       B.port = await navigator.serial.requestPort();
     } catch (_) { return; }
+    $("boardForget").hidden = false;
     await inspectBoard();
+  };
+  // done with this board: plug in the next one and Connect a board… again
+  $("boardForget").onclick = () => {
+    B.port = null; B.board = null;
+    $("boardCard").hidden = true; $("boardForget").hidden = true; $("boardWhat").textContent = "";
+    toast("Board disconnected: unplug it, plug in the next one");
   };
   $("readNow").onclick = async () => {
     try {

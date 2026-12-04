@@ -83,12 +83,16 @@ sculpture at 12 hours a minute.
 - **Terminal** (`>_` next to ⚙): what each board sends and receives
   through the hub, in three columns (sensor box · hub · sculpture), and a
   line to send commands to the hub.
-- **Demo** (Connect): stands in for the sensor box only. Readings come
-  from a pretend room at any speed (×1 to ×4320, +1 day). Without a hub only
-  the twin moves; with a hub connected the real hub and sculpture follow,
-  the readings go to a separate show called *test*, and the sensor box's
-  own readings are ignored meanwhile. *Real sensor* returns to the show.
-  The top bar shows ● hub ● sensor/demo ● sculpture.
+- **Top bar: ● hub ● sensor/demo ● sculpture**, each one clickable. *hub*
+  connects (straight away when one ESP32 is plugged in; online, Chrome asks
+  for the port) or disconnects. *sensor* chooses **Sensor box** or **Demo**:
+  readings from the demo's pretend room at any speed (×1 to ×4320, +1 day).
+  Without a hub only the twin moves; with a hub the real hub and sculpture
+  follow, the readings go to a separate show called *test*, and the sensor
+  box's own readings are ignored meanwhile. *sculpture* has no connection of
+  its own (it is reached by radio through the hub): it shows calibration,
+  motors and position, with Test strings, Relax and Calibrate…. A board
+  counts as heard until the hub reports it LOST (30 s without its hello).
 - **Openness**: how far the sculpture may open — mostly how long the show
   has lived, partly how much the room has moved. Closed at the start.
 - **History**: slide back through every run; *Show on sculpture* makes the
