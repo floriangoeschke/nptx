@@ -133,3 +133,22 @@ export function formatReading(r) {
   const sim = r.sim && r.sim.length ? ` sim=${r.sim.join(",")}` : "";
   return `R ${Math.floor(r.unix)} ${r.seq | 0} ${vals.join(" ")}${sim}${r.old ? " old" : ""}`;
 }
+
+// Which board a USB line is about, for the terminal. dir "in": the hub
+// printed it (from itself or relayed from a board); "out": the computer
+// sent it to the hub (for itself or to relay to a board).
+export function lineBoard(raw, dir = "in") {
+  const p = String(raw).trim().split(/\s+/);
+  const h = p[0];
+  const role = (x) => (ROLES.includes(x) ? x : null);
+  if (dir === "out") {
+    if (h === "POSE" || h === "RELAX" || h === "TEST") return "body";
+    if (h === "READ") return "sensor";
+    if (h === "CFG") return role(p[1]) || "hub";
+    return "hub";
+  }
+  if (h === "R") return "sensor";
+  if (h === "BODY") return "body";
+  if (["ACK", "NAK", "NODE", "LOST", "LOG"].includes(h)) return role(p[1]) || "hub";
+  return "hub";
+}

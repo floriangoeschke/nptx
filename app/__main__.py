@@ -35,8 +35,8 @@ def main(argv=None) -> int:
     ap.add_argument("--http", type=int, default=8770)
     a = ap.parse_args(argv)
 
-    # the last real show (the demo's pretend show is never picked by itself)
-    shows = [s for s in store.list_shows() if s["name"] != "demo"]
+    # the last real show (the demo's and the pretend sensor's are never picked by themselves)
+    shows = [s for s in store.list_shows() if s["name"] not in ("demo", "test")]
     name = a.show or (shows[0]["name"] if shows else "show")
     if a.fake and not a.show:
         name = "demo"

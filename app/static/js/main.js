@@ -1,9 +1,10 @@
 // Weathering — the page. Ties the hub (via a backend), the show's memory,
 // the 12-hour runs and the drawing together.
 
-import { parseLine, formatPose, CHANNELS, CORE_CHANNELS, CHANNEL_INFO, MOTORS, toPulls, CLOSED } from "./protocol.js";
-import { runPipeline, labelHours, dueRun, nextRun, soundContext, dataState, ALGORITHMS, ALGORITHM_IDS } from "./pipeline.js";
-import { trainTaught, MIN_EXAMPLES } from "./mlp.js";
+import { parseLine, formatPose, CHANNELS, CORE_CHANNELS, CHANNEL_INFO, MOTORS, toPulls, CLOSED, lineBoard } from "./protocol.js";
+import { runPipeline, labelHours, dueRun, nextRun, soundContext, dataState, ALGORITHMS, ALGORITHM_IDS, FEATURES } from "./pipeline.js";
+import { SimSensor, TEST_SHOW } from "./simsensor.js";
+import { trainTaught, MIN_EXAMPLES, N_FEATURES } from "./mlp.js";
 import { drawTwin } from "./twin.js";
 import { LocalBackend, SerialBackend, DemoBackend } from "./backends.js";
 import { exportFiles } from "./store.js";
@@ -14,7 +15,8 @@ const KIND_RGB = [[77, 147, 166], [191, 170, 110], [176, 74, 104]];
 const NEUTRAL = [120, 134, 146];
 const NODE_STALE_S = 30;
 // the cards: the four readings, then the taught mapping
-const CARDS = { ...ALGORITHMS, taught: { label: "MLP", about: "Your own mapping, learned from shapes you teach on the twin (Teach…)." } };
+const CARDS = { ...ALGORITHMS, taught: { label: "MLP", about: "Your own mapping, learned from shapes you teach on the twin (Teach…)." },
+  test: { label: "Test", about: "Move the four strings by hand, on the twin and (if you tick Move sculpture) on the sculpture." } };
 const CARD_IDS = Object.keys(CARDS);
 
 const S = {
@@ -26,7 +28,9 @@ const S = {
   view: null,                   // history: index into runs, or null = now
   running: false,
   taught: null,                 // {net, err} trained on meta.examples, or null
-  teaching: false, teachPose: new Array(MOTORS).fill(0.5), tried: false,
+  teaching: false, pair: -1, tried: false,   // teaching: the selected pair (index into meta.examples)
+  testing: false, testPose: new Array(MOTORS).fill(0),
+  sim: null, simPrev: null,     // pretend sensor (SimSensor) and the show it replaced
   bodyHomed: true, bodyFound: 15,
   lastLive: 0,                  // when the last live pose was sent (real ms)
 };
@@ -63,10 +67,10 @@ async function use(backend) {
   S.sentPose = S.runs.at(-1)?.sent || CLOSED();   // a new show: closed from the start
   recomputeTaught();
   closeTeach(false);
+  closeTest(false);
   S.seq = (S.runs.length + 1) * 10;
   for (const line of show.recent || []) handleLine(line, true);
-  $("demoBanner").hidden = backend.kind !== "demo";
-  $("demoCtl").hidden = backend.kind !== "demo";
+  renderSimUi();
   await backend.start(onEvent);
   if (backend.kind === "local") {             // the sound engine may have said "ready" before this page opened
     try { S.sound = (await backend.state()).sound; } catch (_) {}
@@ -86,8 +90,11 @@ function onEvent(ev) {
     // (re)connected: make sure the sculpture holds the current shape
     if (S.connected && !was && S.sentPose) setTimeout(() => sendPose(S.sentPose), 1200);
     renderStatus();
-  } else if (ev.type === "line") handleLine(ev.line);
-  else if (ev.type === "show") use(new LocalBackend());
+  } else if (ev.type === "line") {
+    term.add(lineBoard(ev.line, "in"), "in", ev.line, ev.ignored ? "ign" : ev.sim ? "sim" : "");
+    if (!ev.ignored) handleLine(ev.line);
+  } else if (ev.type === "sent") term.add(lineBoard(ev.line, "out"), "out", ev.line);
+  else if (ev.type === "show" && !S.switching) use(new LocalBackend());
 }
 
 function handleLine(line, replay = false) {
@@ -95,7 +102,7 @@ function handleLine(line, replay = false) {
   if (!ev) return;
   switch (ev.type) {
     case "reading": if (!replay) addReading(ev.reading); break;
-    case "body": S.body = ev.pose; S.bodyHomed = ev.homed; S.bodyFound = ev.found; renderBody(ev.moving); renderStatus(); break;
+    case "body": S.nodes.body = { ...(S.nodes.body || {}), seen: Date.now() }; S.body = ev.pose; S.bodyHomed = ev.homed; S.bodyFound = ev.found; renderBody(ev.moving); renderStatus(); break;
     case "node": S.nodes[ev.role] = { seen: Date.now(), fw: ev.fw }; renderStatus(); break;
     case "lost": if (S.nodes[ev.role]) S.nodes[ev.role].seen = 0; renderStatus(); break;
     case "boot": S.nodes.hub = { seen: Date.now(), fw: ev.fw }; renderStatus(); break;
@@ -126,6 +133,7 @@ function addReading(r) {
 // ================================================================ runs
 function now() {
   if (S.backend?.kind === "demo") return S.backend.now;
+  if (S.sim) return Math.max(S.sim.now, S.readings.at(-1)?.unix || 0);
   return Math.max(Date.now() / 1000, S.readings.at(-1)?.unix || 0);
 }
 
@@ -153,7 +161,7 @@ async function doRun(at, manual) {
     run.context = soundContext(run, labelHours(S.readings, run));
     S.runs.push(run);
     await S.backend.addRun(run);
-    sendPose(run.sent);
+    if (!handsOn()) sendPose(run.sent);         // testing or teaching by hand: the run waits
     if (S.view === null) renderAll();
     else renderHistory();
   } finally {
@@ -165,7 +173,7 @@ async function doRun(at, manual) {
 // read with everything so far, gliding quickly. Not stored as runs.
 const LIVE_EVERY_MS = 20000, LIVE_GLIDE_S = 20;
 function maybeLive() {
-  if (S.meta.moves !== "live" || S.running || S.view !== null || S.teaching) return;
+  if (S.meta.moves !== "live" || S.running || S.view !== null || S.teaching || S.testing) return;
   if (Date.now() - S.lastLive < LIVE_EVERY_MS) return;
   const prev = S.runs.at(-1);
   if (!prev) return;
@@ -213,7 +221,8 @@ function frame(t) {
 
 // the pulls the main twin shows
 function mainPose() {
-  if (S.teaching) return toPulls(S.teachPose, 1);
+  if (S.testing) return toPulls(S.testPose, 1);
+  if (S.teaching) return toPulls(selPair()?.output || CLOSED().map(() => 0), 1);
   if (S.view !== null) return S.runs[S.view]?.sent || CLOSED();
   return S.body || S.sentPose || CLOSED();
 }
@@ -314,7 +323,8 @@ function renderStatus() {
     const ok = b?.kind === "demo" || (S.connected && fresh(role));
     const lame = role === "body" && ok && (!S.bodyHomed || S.bodyFound !== 15);
     const why = !S.bodyHomed ? "the sculpture needs Set slack (Boards)" : `motors answering: ${[0, 1, 2, 3].filter((k) => S.bodyFound & (1 << k)).map((k) => k + 1).join(", ") || "none"}`;
-    return `<span title="${role === "sensor" ? "sensor box" : lame ? why : "sculpture"}"><span class="dot ${lame ? "warn" : ok ? "ok" : ""}"></span>${role === "sensor" ? "sensor" : "sculpture"}</span>`;
+    const pretend = role === "sensor" && S.sim;
+    return `<span title="${pretend ? "pretend sensor: the hub's readings are ignored" : role === "sensor" ? "sensor box" : lame ? why : "sculpture"}"><span class="dot ${pretend ? "warn" : lame ? "warn" : ok ? "ok" : ""}"></span>${pretend ? "pretend sensor" : role === "sensor" ? "sensor" : "sculpture"}</span>`;
   }).join(" ");
   $("connectBtn").textContent = S.connected && b?.kind !== "demo" ? "Connected" : "Connect";
   if (b?.kind === "local" && S.sound) $("soundState").textContent = { ready: "sound on", starting: "sound starting…", missing: "no SuperCollider: silent", off: "sound off", stopped: "sound stopped",
@@ -381,25 +391,25 @@ function renderAlgos() {
   const box = $("algos");
   if (!box.children.length) {
     box.innerHTML = CARD_IDS.map((id) => `<button class="algo" data-id="${id}" title="${CARDS[id].about}"><canvas></canvas><span>${CARDS[id].label}</span></button>`).join("");
-    for (const el of box.children) el.onclick = () => setDriving(el.dataset.id);
+    for (const el of box.children) el.onclick = () => (el.dataset.id === "test" ? (S.testing ? closeTest(true) : openTest()) : setDriving(el.dataset.id));
   }
   for (const el of box.children) {
     const id = el.dataset.id;
-    el.classList.toggle("on", id === (run?.driving || S.meta.driving));
+    el.classList.toggle("on", id === "test" ? S.testing : id === (run?.driving || S.meta.driving));
     el.classList.toggle("off", id === "taught" && !S.taught);
     const cv = el.querySelector("canvas");
     const w = cv.clientWidth, dpr = devicePixelRatio || 1;
     cv.width = w * dpr; cv.height = w * dpr;
     const g = cv.getContext("2d");
     g.scale(dpr, dpr);
-    const shape = run?.poses?.[id];
-    drawTwin(g, w / 2, w / 2, w * 0.32, shape ? toPulls(shape, 1) : CLOSED(), { color: [150, 175, 190], glow: false, faint: !run, strings: false });
+    const shape = id === "test" ? S.testPose : run?.poses?.[id];
+    drawTwin(g, w / 2, w / 2, w * 0.32, shape ? toPulls(shape, 1) : CLOSED(), { color: [150, 175, 190], glow: false, faint: !run && id !== "test", strings: false });
   }
 }
 
 async function setDriving(id) {
   if (S.view !== null) return toast("Back to now first");
-  if (id === "taught" && !S.taught) { openTeach(); return toast(`Teach at least ${MIN_EXAMPLES} shapes first`); }
+  if (id === "taught" && !S.taught) { openTeach(); return toast(`Make at least ${MIN_EXAMPLES} pairs and Learn first`); }
   S.meta.driving = id;
   await S.backend.saveSettings({ driving: id });
   const run = S.runs.at(-1);
@@ -457,8 +467,8 @@ function wireUi() {
     toast(`New show: ${S.meta.name}`);
   };
   $("quitBtn").onclick = async () => { await S.backend.quit(); document.body.innerHTML = '<p style="padding:40px">Weathering stopped. You can close this tab.</p>'; };
-  $("speed").onchange = () => { S.backend.setSpeed?.(Number($("speed").value)); renderStatus(); };
-  $("skipDay").onclick = () => S.backend.skip?.(86400);
+  $("speed").onchange = () => { (S.sim || S.backend).setSpeed?.(Number($("speed").value)); renderStatus(); renderSimUi(); };
+  $("skipDay").onclick = () => (S.sim || S.backend).skip?.(86400);
   $("touchBtn").onclick = async () => {
     const r = await S.backend.touch?.();
     toast(r?.ok ? "Knock" : "No sound engine running");
@@ -468,7 +478,7 @@ function wireUi() {
     const v = Number($("hist").value);
     S.view = v >= S.runs.length ? null : v;
     renderHistory();
-    if (S.teaching) renderTeach();
+
   };
   $("histNow").onclick = () => {
     S.view = null;
@@ -484,8 +494,32 @@ function wireUi() {
   $("helpClose").onclick = () => $("helpDlg").close();
   $("teachBtn").onclick = () => (S.teaching ? closeTeach(true) : openTeach());
   $("teachDone").onclick = () => closeTeach(true);
-  $("teachAdd").onclick = teachMoment;
-  $("teachTry").onclick = () => { S.tried = true; sendPose(toPulls(S.teachPose, 1), 10); toast("The sculpture takes this shape"); };
+  $("teachMove").onchange = () => teachMoved();
+  $("teachLearn").onclick = learn;
+  $("teachAsk").onclick = () => {
+    const pr = selPair();
+    if (!S.taught) return toast(`Make at least ${MIN_EXAMPLES} pairs and Learn first`);
+    if (!pr) return;
+    pr.output = S.taught.net.predict(pr.input).map((x) => +x.toFixed(3));
+    pairsChanged(); renderTeach(); teachMoved();
+  };
+  $("pairRandom").onclick = () => addPairs(Array.from({ length: 6 }, () => ({
+    random: true, input: Array.from({ length: N_FEATURES }, () => +Math.random().toFixed(3)), output: Array.from({ length: MOTORS }, () => +Math.random().toFixed(3)) })));
+  $("pairMoment").onclick = () => {
+    const r = teachRun();
+    if (!r) return toast("No run yet: the moments come with the runs");
+    const out = (r.poses.taught || r.poses[r.driving] || r.poses.som || new Array(MOTORS).fill(0.5)).map((x) => +(+x).toFixed(3));
+    addPairs([{ run: r.run, unix: r.unix, input: dataState(r), output: out }]);
+  };
+  $("pairAdd").onclick = () => {
+    const pr = selPair();
+    addPairs([pr ? { input: pr.input.slice(), output: pr.output.slice() } : { input: new Array(N_FEATURES).fill(0.5), output: new Array(MOTORS).fill(0.5) }]);
+  };
+  $("testMove").onchange = () => { if ($("testMove").checked) follow(toPulls(S.testPose, 1)); };
+  $("testClosed").onclick = () => { S.testPose.fill(0); renderTest(); testMoved(); };
+  $("testOpen").onclick = () => { S.testPose.fill(1); renderTest(); testMoved(); };
+  $("testDone").onclick = () => closeTest(true);
+  wireTerm();
   addEventListener("resize", () => { renderRoom(); renderAlgos(); });
   wireBoards();
 }
@@ -519,15 +553,17 @@ async function openConnect() {
     }
     if (!st.ports.length) box.append(Object.assign(document.createElement("p"), { className: "dim", textContent: "No USB ports found: plug the hub in and open this again." }));
     if (st.link.port) box.append(choice("Disconnect the hub", "frees its USB port (to set it up in Boards)", () => S.backend.disconnect()));
+    if (st.link.connected) box.append(simChoice());
   } else if (SerialBackend.supported()) {
-    box.append(choice("Hub on USB", "pick the ESP32 in Chrome's list", async () => {
+    if (S.backend.kind === "serial" && S.connected) box.append(simChoice());
+    else box.append(choice("Hub on USB", "pick the ESP32 in Chrome's list", async () => {
       const port = await navigator.serial.requestPort();
       await use(new SerialBackend(port));
     }));
   } else {
     box.append(Object.assign(document.createElement("p"), { className: "dim", textContent: "Connecting a hub needs Chrome or Edge on a computer." }));
   }
-  box.append(choice("Demo", "a pretend room and sculpture, fast — nothing is sent to hardware", () => use(new DemoBackend(Number($("speed").value)))));
+  box.append(choice("Demo", "a pretend room and sculpture, fast — nothing is sent to hardware", async () => { await stopSim(false); await use(new DemoBackend(Number($("speed").value))); }));
   $("connectDlg").showModal();
 }
 
@@ -572,7 +608,8 @@ function toast(text) {
 // shape the sculpture with four sliders (one per string), teach. The taught mapping (mlp.js)
 // learns from those pairs and gives a shape for every moment.
 function recomputeTaught() {
-  S.taught = trainTaught(S.meta.examples || []);
+  // the pairs the MLP last learned (older shows: their examples, learned as they were taught)
+  S.taught = trainTaught(S.meta.learned || S.meta.examples || []);
   for (const r of S.runs) {
     if (S.taught) r.poses.taught = S.taught.net.predict(dataState(r)).map((x) => +x.toFixed(3));
     else delete r.poses.taught;
@@ -580,74 +617,291 @@ function recomputeTaught() {
 }
 
 function teachRun() { return S.view !== null ? S.runs[S.view] : S.runs.at(-1); }
+// pairs from older versions (16 inputs, 6 servos) are left out
+const pairs = () => (S.meta.examples = (S.meta.examples || []).filter((e) => e?.input?.length === N_FEATURES && e?.output?.length === MOTORS));
+const selPair = () => pairs()[S.pair] || null;
+const MAX_PAIRS = 64;
 
 function openTeach() {
-  const r = teachRun();
-  if (!r) return toast("Teaching needs a first run");
-  const shape = r.poses.taught || r.poses[r.driving] || r.poses.som || new Array(MOTORS).fill(0.5);
-  S.teachPose = shape.map((x) => +x);
-  S.teaching = true;
+  closeTest(true);
+  S.teaching = true; S.tried = false;
+  S.pair = pairs().length ? Math.min(Math.max(0, S.pair), pairs().length - 1) : -1;
   $("teach").hidden = false;
+  $("teachMove").checked = false;
   $("teachBtn").textContent = "Teaching…";
   renderTeach();
 }
 
 function closeTeach(restore) {
-  if (restore && S.tried) { const r = S.runs.at(-1); if (r) sendPose(r.sent); }
+  if (restore && S.tried) restoreRun();
   S.teaching = false; S.tried = false;
   $("teach").hidden = true;
   $("teachBtn").textContent = "Teach…";
 }
 
+function addPairs(list) {
+  const room = MAX_PAIRS - pairs().length;
+  if (room <= 0) return toast(`At most ${MAX_PAIRS} pairs`);
+  S.meta.examples = pairs().concat(list.slice(0, room));
+  S.pair = S.meta.examples.length - Math.min(list.length, room);   // the first new one
+  pairsChanged(); renderTeach(); teachMoved();
+}
+
+function pairLabel(e, i) {
+  return e.run ? `${i + 1} · run ${e.run}` : `${i + 1}${e.random ? " · random" : ""}`;
+}
+
 function renderTeach() {
-  const r = teachRun();
-  $("teachWhen").textContent = r ? `For run ${r.run} · ${fmtShort(r.unix)}${S.view === null ? " (now)" : ""}. Each slider lets a string out (left: pulled in). Shape it, then teach.` : "";
-  const box = $("teachSliders");
-  if (!box.children.length) {
-    box.innerHTML = Array.from({ length: MOTORS }, (_, k) =>
-      `<label><span>string ${k + 1}</span><input type="range" min="0" max="1" step="0.01" data-k="${k}"><span class="dim" data-v="${k}"></span></label>`).join("");
+  const ex = pairs();
+  const box = $("pairs");
+  box.innerHTML = ex.map((e, i) => `<div class="pair${i === S.pair ? " on" : ""}" data-i="${i}" title="${e.run ? fmtShort(e.unix) : ""}"><span>${pairLabel(e, i)}</span><button data-x="${i}" title="Remove this pair">×</button></div>`).join("")
+    || '<span class="dim">No pairs yet.</span>';
+  for (const el of box.querySelectorAll(".pair")) el.onclick = (e) => {
+    if (e.target.dataset.x !== undefined) {
+      const k = +e.target.dataset.x;
+      S.meta.examples = ex.filter((_, i) => i !== k);
+      if (S.pair >= S.meta.examples.length) S.pair = S.meta.examples.length - 1;
+      pairsChanged(); renderTeach(); teachMoved();
+      return;
+    }
+    S.pair = +el.dataset.i; renderTeach(); teachMoved();
+  };
+  const pr = selPair();
+  $("pairEdit").hidden = !pr;
+  if (pr) {
+    $("teachWhen").textContent = pr.run ? `· run ${pr.run}, ${fmtShort(pr.unix)}` : "";
+    sliders($("teachData"), [{ labels: FEATURES.map((f) => f.label), titles: FEATURES.map((f) => f.about) }], pr.input, false, (k, v) => { pr.input[k] = v; pairsChanged(); });
+    sliders($("teachSliders"), [{ labels: Array.from({ length: MOTORS }, (_, k) => `string ${k + 1}`) }], pr.output, false,
+      (k, v) => { pr.output[k] = v; pairsChanged(); teachMoved(); });
+  }
+  $("pairAdd").disabled = !pr;
+  $("teachAsk").disabled = !S.taught || !pr;
+  $("teachLearn").disabled = ex.length < MIN_EXAMPLES;
+  renderTeachStatus();
+}
+
+function renderTeachStatus() {
+  const n = pairs().length, learned = S.meta.learned || null;
+  const same = learned && JSON.stringify(learned) === JSON.stringify(pairs());
+  $("teachStatus").textContent = n < MIN_EXAMPLES ? `Make at least ${MIN_EXAMPLES} pairs.`
+    : !S.taught ? `${n} pairs · not learned yet`
+    : `${n} pairs · ${same ? "learned" : "changed since the last Learn"} · off by ${Math.max(0.1, Math.sqrt(S.taught.err) * 100).toFixed(1)}%`;
+}
+
+function teachMoved() {
+  renderAlgos();
+  const pr = selPair();
+  if (pr && $("teachMove").checked) { S.tried = true; follow(toPulls(pr.output, 1)); }
+}
+
+// Slider rows: groups [{title?, labels}], values flat; onInput(k, v).
+function sliders(box, groups, values, disabled, onInput) {
+  const n = groups.reduce((a, g) => a + g.labels.length, 0);
+  if (box.querySelectorAll("input").length !== n) {
+    let k = 0;
+    box.innerHTML = groups.map((g) => (g.title ? `<div class="grp">${g.title}</div>` : "")
+      + g.labels.map((l, i) => `<label title="${g.titles?.[i] || ""}"><span>${l}</span><input type="range" min="0" max="1" step="0.01" data-k="${k}"><span class="dim" data-v="${k++}"></span></label>`).join("")).join("");
     for (const inp of box.querySelectorAll("input")) {
-      inp.oninput = () => { S.teachPose[+inp.dataset.k] = +inp.value; box.querySelector(`[data-v="${inp.dataset.k}"]`).textContent = (+inp.value).toFixed(2); };
+      inp.oninput = () => { box.querySelector(`[data-v="${inp.dataset.k}"]`).textContent = (+inp.value).toFixed(2); box.onInput(+inp.dataset.k, +inp.value); };
     }
   }
+  box.onInput = onInput;
   for (const inp of box.querySelectorAll("input")) {
-    inp.value = S.teachPose[+inp.dataset.k];
+    inp.value = values[+inp.dataset.k] ?? 0;
+    inp.disabled = disabled;
     box.querySelector(`[data-v="${inp.dataset.k}"]`).textContent = (+inp.value).toFixed(2);
   }
-  renderTeachList();
 }
 
-function renderTeachList() {
-  const ex = S.meta.examples || [];
-  const box = $("teachList");
-  box.innerHTML = ex.length
-    ? `<p>${ex.length} taught${S.taught ? ` · learned, off by ${Math.max(0.1, Math.sqrt(S.taught.err) * 100).toFixed(1)}%` : ` · teach ${MIN_EXAMPLES - ex.length} more`}</p>`
-      + ex.map((e, i) => `<div class="ex"><span>run ${e.run} · ${fmtShort(e.unix)}</span><button class="quiet" data-i="${i}" title="Forget this one">×</button></div>`).join("")
-    : "<p>Nothing taught yet.</p>";
-  for (const b of box.querySelectorAll("button[data-i]")) {
-    b.onclick = async () => {
-      S.meta.examples = ex.filter((_, i) => i !== +b.dataset.i);
-      await saveExamples();
-    };
-  }
+// the pairs are kept as they are edited (a moment after the last change)
+let saveTimer = null;
+function pairsChanged() {
+  renderTeachStatus();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => S.backend.saveSettings({ examples: pairs() }).catch(() => toast("Couldn't save the pairs")), 600);
 }
 
-async function teachMoment() {
-  const r = teachRun();
-  if (!r) return;
-  const ex = (S.meta.examples || []).filter((e) => e.run !== r.run);   // one shape per moment
-  ex.push({ run: r.run, unix: r.unix, input: dataState(r), output: S.teachPose.map((x) => +x.toFixed(3)) });
+// Learn: the MLP is trained on the pairs as they are now.
+async function learn() {
+  const ex = pairs().map((e) => ({ ...e, input: e.input.map((x) => +(+x).toFixed(3)), output: e.output.map((x) => +(+x).toFixed(3)) }));
+  if (ex.length < MIN_EXAMPLES) return toast(`Make at least ${MIN_EXAMPLES} pairs`);
   S.meta.examples = ex;
-  await saveExamples();
-  toast(S.taught ? `MLP: ${ex.length} shapes, the mapping is updated` : `Taught ${ex.length}: one more to make a mapping`);
+  S.meta.learned = JSON.parse(JSON.stringify(ex));
+  clearTimeout(saveTimer);
+  await S.backend.saveSettings({ examples: ex, learned: S.meta.learned });
+  recomputeTaught();
+  renderTeach(); renderAlgos();
+  toast(`MLP learned ${ex.length} pairs`);
 }
 
-async function saveExamples() {
-  await S.backend.saveSettings({ examples: S.meta.examples });
-  recomputeTaught();
-  if (S.meta.driving === "taught" && !S.taught) { S.meta.driving = "som"; await S.backend.saveSettings({ driving: "som" }); }
-  renderTeachList();
+// ================================================================= test
+// Four sliders that move the strings by hand: the twin follows, and the
+// sculpture too while "Move sculpture" is ticked.
+function openTest() {
+  closeTeach(true);
+  const p = S.body || S.sentPose || CLOSED();
+  S.testPose = p.map((a) => +(1 - a).toFixed(2));        // pulls → how far each string is let out
+  S.testing = true; S.tried = false;
+  $("testMove").checked = false;
+  $("test").hidden = false;
+  renderTest();
   renderAlgos();
+}
+
+function closeTest(restore) {
+  if (!S.testing) return;
+  if (restore && S.tried) restoreRun();
+  S.testing = false; S.tried = false;
+  $("test").hidden = true;
+  renderAlgos();
+}
+
+function renderTest() {
+  sliders($("testSliders"), [{ labels: Array.from({ length: MOTORS }, (_, k) => `string ${k + 1}`) }], S.testPose, false,
+    (k, v) => { S.testPose[k] = v; testMoved(); });
+}
+
+function testMoved() {
+  renderAlgos();
+  if ($("testMove").checked) { S.tried = true; follow(toPulls(S.testPose, 1)); }
+}
+
+// testing or teaching with the sculpture following the sliders
+const handsOn = () => S.testing || (S.teaching && $("teachMove").checked);
+
+// back to the show's shape after testing or teaching moved the sculpture
+function restoreRun() {
+  const r = S.runs.at(-1);
+  sendPose(r ? r.sent : CLOSED());
+  toast("The sculpture goes back to the show's shape");
+}
+
+// Send slider poses to the sculpture as they change: at most one every
+// FOLLOW_MS (the radio and the motors need the time), always the last one.
+const FOLLOW_MS = 300, FOLLOW_GLIDE_S = 1;
+let followT = 0, followTimer = null, followPulls = null;
+function follow(pulls) {
+  followPulls = pulls.slice();
+  if (followTimer) return;
+  const wait = Math.max(0, followT + FOLLOW_MS - Date.now());
+  followTimer = setTimeout(() => {
+    followTimer = null; followT = Date.now();
+    sendPose(followPulls, FOLLOW_GLIDE_S);
+  }, wait);
+}
+
+
+// ============================================================= terminal
+// What each board sends and receives, as the hub tells it: three columns.
+const TERM_MAX = 400;
+const term = {
+  lines: { sensor: [], hub: [], body: [] },
+  add(role, dir, line, cls = "") {
+    const t = new Date().toLocaleTimeString(undefined, { hour12: false });
+    const list = this.lines[role] || this.lines.hub;
+    list.push({ t, dir, line, cls });
+    if (list.length > TERM_MAX) list.splice(0, list.length - TERM_MAX);
+    if (!$("term").hidden) this.render(role in this.lines ? role : "hub");
+  },
+  render(only) {
+    for (const pre of document.querySelectorAll("#term pre")) {
+      const role = pre.dataset.role;
+      if (only && role !== only) continue;
+      const stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+      pre.innerHTML = this.lines[role].map((l) => {
+        const tag = l.cls === "ign" ? " (ignored: pretend sensor)" : l.cls === "sim" ? " (pretend)" : "";
+        const cls = [l.dir === "out" ? "out" : "", l.cls].filter(Boolean).join(" ");
+        return `<span class="t">${l.t}</span> ${l.dir === "out" ? "→" : "←"} <span class="${cls}">${esc(l.line)}</span>${tag}`;
+      }).join("\n");
+      if (stick) pre.scrollTop = pre.scrollHeight;
+    }
+  },
+};
+const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function wireTerm() {
+  const toggle = (open) => {
+    $("term").hidden = !open;
+    document.body.classList.toggle("term-open", open);
+    $("termBtn").classList.toggle("on", open);
+    if (open) { term.render(); $("termInput").focus(); }
+    ringKey = "";
+  };
+  $("termBtn").onclick = () => toggle($("term").hidden);
+  $("termClose").onclick = () => toggle(false);
+  $("termClear").onclick = () => { for (const k in term.lines) term.lines[k] = []; term.render(); };
+  const send = async () => {
+    const line = $("termInput").value.trim();
+    if (!line) return;
+    if (!S.backend || (S.backend.kind !== "demo" && !S.connected)) return toast("No hub connected");
+    $("termInput").value = "";
+    await S.backend.send(line);
+  };
+  $("termSend").onclick = send;
+  $("termInput").onkeydown = (e) => { if (e.key === "Enter") send(); };
+  // drag the bar to resize
+  $("term").querySelector(".termbar").onpointerdown = (e) => {
+    if (e.target.closest("input,button")) return;
+    const y0 = e.clientY, h0 = $("term").offsetHeight;
+    const move = (m) => document.body.style.setProperty("--termH", `${Math.min(innerHeight - 120, Math.max(100, h0 + y0 - m.clientY))}px`);
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  };
+}
+
+// ======================================================= pretend sensor
+// The real hub and sculpture, with readings from a pretend sensor box (the
+// demo's room) at any speed, kept in a separate show ("test").
+function simChoice() {
+  return S.sim
+    ? choice("Back to the real sensor", `the show "${S.simPrev || "show"}" again; the test show stays on this computer`, () => stopSim(true))
+    : choice("Pretend sensor", "the real hub and sculpture, with readings from a pretend room, as fast as you like (a separate show: test)", startSim);
+}
+
+async function startSim() {
+  if (S.sim) return;
+  S.simPrev = S.meta.name || null;
+  await S.backend.setSim(true);
+  if (S.backend.kind === "local") await switchLocal(TEST_SHOW);
+  else { S.backend.openShowHere(TEST_SHOW); await reloadShow(); }
+  const last = S.readings.at(-1)?.unix;
+  S.sim = new SimSensor({ speed: Number($("speed").value), startUnix: last ? last + 300 : Math.floor(Date.now() / 1000),
+    onLine: (line) => S.backend.simReading(line) });
+  S.sim.start();
+  renderSimUi(); renderStatus();
+  toast("Pretend sensor on: readings from a pretend room; the hub's own readings are ignored");
+}
+
+async function stopSim(reopen) {
+  if (!S.sim) return;
+  S.sim.stop(); S.sim = null;
+  try { await S.backend.setSim?.(false); } catch (_) {}
+  if (reopen) {
+    if (S.backend.kind === "local") await switchLocal(S.simPrev || "show");
+    else { S.backend.openShowHere("online"); await reloadShow(); }
+    toast("Real sensor again");
+  }
+  renderSimUi(); renderStatus();
+}
+
+async function switchLocal(name) {
+  S.switching = true;
+  try { await S.backend.openShow(name); await use(new LocalBackend()); } finally { S.switching = false; }
+}
+
+// the backend's show changed under it (serial): load it without reconnecting
+async function reloadShow() {
+  const b = S.backend;
+  b.stop = () => {};                            // keep the port open through use()
+  b.start = () => {};
+  try { await use(b); } finally { delete b.stop; delete b.start; }
+}
+
+function renderSimUi() {
+  const demo = S.backend?.kind === "demo";
+  $("demoBanner").hidden = !demo && !S.sim;
+  $("demoBanner").textContent = demo ? "Demo · no hardware" : "Pretend sensor · real hub and sculpture";
+  $("demoCtl").hidden = !demo && !S.sim;
 }
 
 // =============================================================== boards

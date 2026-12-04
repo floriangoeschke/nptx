@@ -40,9 +40,11 @@ def ports() -> list[dict]:
 
 
 class SerialLink:
-    def __init__(self, on_line: Callable[[str], None], on_status: Callable[[dict], None]):
+    def __init__(self, on_line: Callable[[str], None], on_status: Callable[[dict], None],
+                 on_sent: Callable[[str], None] | None = None):
         self.on_line = on_line
         self.on_status = on_status
+        self.on_sent = on_sent or (lambda line: None)      # every line written to the hub
         self.port = None
         self._ser = None
         self._stop = threading.Event()
@@ -81,6 +83,7 @@ class SerialLink:
         try:
             with self._wlock:
                 ser.write((line.strip() + "\n").encode())
+            self.on_sent(line.strip())
             return True
         except Exception:
             return False

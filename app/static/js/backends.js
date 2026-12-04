@@ -9,7 +9,10 @@
 //
 // Interface: start(onEvent) · send(line) · stop() · loadShow() ·
 // addReading(r) · addRun(run) · saveSettings(m) · describe()
-// onEvent({type:"line", line} | {type:"status", connected, port})
+// onEvent({type:"line", line, sim?, ignored?} | {type:"sent", line} | {type:"status", connected, port})
+// "sent": a line that went to the hub (for the terminal). With the pretend
+// sensor on (setSim), the hub's own readings arrive marked ignored and the
+// pretend ones come back marked sim.
 
 import { FakeHub } from "./fakehub.js";
 import { BrowserShow } from "./store.js";
@@ -45,6 +48,15 @@ export class LocalBackend {
     return !!r.ok;
   }
 
+  async setSim(on) { return this._post("api/sim", { on }); }
+  simReading(line) {                       // batched: a skipped day is 288 readings
+    (this.simQueue ||= []).push(line);
+    this.simFlush ||= setTimeout(async () => {
+      const lines = this.simQueue; this.simQueue = []; this.simFlush = null;
+      try { await this._post("api/sim/readings", { lines }); } catch (_) {}
+    }, 150);
+  }
+
   async connect(port) { return this._post("api/connect", { port }); }
   async disconnect() { return this._post("api/disconnect", {}); }
   async quit() { return this._post("api/quit", {}); }
@@ -77,6 +89,7 @@ class BrowserBacked {
   }
   async addReading(r) { await this.show.addReading(r); }
   async addRun(run) { await this.show.addRun(run); }
+  openShowHere(name) { this.show = new BrowserShow(name); }
   async saveSettings(m) { await this.show.saveMeta({ ...(await this.show.meta()), ...m }); }
 }
 
@@ -120,7 +133,7 @@ export class SerialBackend extends BrowserBacked {
           while ((nl = buf.indexOf("\n")) >= 0) {
             const line = buf.slice(0, nl).replace(/\r$/, "").trim();
             buf = buf.slice(nl + 1);
-            if (line) this.onEvent({ type: "line", line });
+            if (line) this.onEvent({ type: "line", line, ignored: this.sim && line.startsWith("R ") });
           }
         }
       } catch (_) { /* framing errors: keep reading; a lost device ends the loop */ }
@@ -130,9 +143,15 @@ export class SerialBackend extends BrowserBacked {
   }
 
   async send(line) {
-    try { await this.writer.write(this.enc.encode(line.trim() + "\n")); return true; }
-    catch (_) { return false; }
+    try {
+      await this.writer.write(this.enc.encode(line.trim() + "\n"));
+      this.onEvent({ type: "sent", line: line.trim() });
+      return true;
+    } catch (_) { return false; }
   }
+
+  async setSim(on) { this.sim = !!on; }
+  simReading(line) { this.onEvent({ type: "line", line, sim: true }); }
 
   async stop() {
     this.closing = true;
@@ -160,6 +179,7 @@ export class DemoBackend extends BrowserBacked {
   }
 
   start(onEvent) {
+    this.onEvent = onEvent;
     this.hub = new FakeHub({ onLine: (line) => onEvent({ type: "line", line }), speed: this.speed, startUnix: this.startUnix });
     onEvent({ type: "status", connected: true, port: "demo" });
     this.hub.start();
@@ -168,7 +188,7 @@ export class DemoBackend extends BrowserBacked {
   setSpeed(s) { this.speed = s; this.hub?.setSpeed(s); }
   skip(seconds) { this.hub?.skip(seconds); }
   get now() { return this.hub ? this.hub.now : Date.now() / 1000; }
-  async send(line) { this.hub?.write(line); return true; }
+  async send(line) { this.onEvent?.({ type: "sent", line: String(line).trim() }); this.hub?.write(line); return true; }
   stop() { this.hub?.stop(); }
   async reset() { this.hub?.stop(); await this.show.init(DEFAULTS); await this.show.clear(); }
 }

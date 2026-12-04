@@ -277,7 +277,7 @@ test("a taught mapping reproduces its examples and fills in between", () => {
   });
   const untaught = t.net.predict(dataState(runs[3]));
   assert.equal(untaught.length, 4);
-  assert.equal(dataState(runs[0]).length, 16);
+  assert.equal(dataState(runs[0]).length, 5);                 // CO₂, temperature, humidity, change, unusual
   assert.equal(trainTaught([{ input: new Array(24).fill(0), output: new Array(6).fill(0) }, { input: new Array(24).fill(1), output: new Array(6).fill(1) }]), null, "six-servo shapes are skipped");
   for (const v of untaught) assert.ok(v >= 0 && v <= 1);
   assert.equal(trainTaught([examples[0]]), null, "one example isn't a mapping");
@@ -299,4 +299,30 @@ test("isolation forest finds the odd combination, not just the extreme value", (
   assert.deepEqual(isolationScores(Z), s, "deterministic");
   const t0 = Date.now(); isolationScores(Array.from({ length: 24 * 120 }, (_, i) => [Math.sin(i), Math.cos(i * 0.3), i % 7, 0, 1]));
   assert.ok(Date.now() - t0 < 2000, "four months of hours in under 2 s");
+});
+
+// ------------------------------------------- terminal, pretend sensor
+import { lineBoard } from "../../app/static/js/protocol.js";
+import { SimSensor } from "../../app/static/js/simsensor.js";
+
+test("the terminal puts each line under its board", () => {
+  const cases = [["R 1 2 co2=400", "in", "sensor"], ["BODY 1 1 1 1 moving=0", "in", "body"], ["ACK body 4", "in", "body"],
+    ["NAK body 4", "in", "body"], ["NODE sensor AA fw 0.2.0", "in", "sensor"], ["LOST body", "in", "body"],
+    ["LOG sensor scd30 found", "in", "sensor"], ["OK TIME", "in", "hub"], ["FW weathering_hub 0.2.0", "in", "hub"],
+    ["POSE 3 1 1 1 1 60", "out", "body"], ["RELAX", "out", "body"], ["TEST 2", "out", "body"], ["READ", "out", "sensor"],
+    ["CFG sensor interval=60", "out", "sensor"], ["CFG body speed=30", "out", "body"], ["TIME 1790000000", "out", "hub"], ["NODES", "out", "hub"]];
+  for (const [line, dir, want] of cases) assert.equal(lineBoard(line, dir), want, line);
+});
+
+test("the pretend sensor sends a day of readings as the sensor board would", () => {
+  const lines = [];
+  const s = new SimSensor({ onLine: (l) => lines.push(l), startUnix: 1_790_000_000 });
+  s.skip(DAY);
+  assert.equal(lines.length, 289);                       // 0 … 24 h at 5 min, both ends
+  const ev = lines.map(parseLine);
+  assert.ok(ev.every((e) => e.type === "reading"));
+  assert.ok(ev.every((e, i) => e.reading.seq === i && e.reading.unix === 1_790_000_000 + 300 * i));
+  assert.deepEqual(ev[0].reading.sim, ["co2", "t", "rh"]);   // marked simulated, like the board does
+  assert.equal(ev[0].reading.lux, null);
+  assert.equal(s.now, 1_790_000_000 + DAY);
 });

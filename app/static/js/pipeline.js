@@ -491,12 +491,20 @@ export function soundContext(run, labels) {
 }
 
 // ------------------------------------------------------------ taught
-// The data state a taught mapping learns from: the four readings of a run
-// (16 numbers). Examples pair it with a shape shaped on the twin.
-export const TAUGHT_INPUTS = ["som", "pca", "clusters", "extremes"];
+// What a taught mapping (the MLP) learns from: five plain features of today
+// (the last 12 hours), each 0 = lowest so far in the show, 1 = highest.
+// They are numbers the readings already compute; the person teaching sets
+// them on sliders and pairs them with a shape.
+export const FEATURES = [
+  { id: "co2", label: "CO₂", from: ["extremes", 0], about: "how high today's CO₂ is in the show so far" },
+  { id: "t", label: "temperature", from: ["extremes", 1], about: "how warm today is in the show so far" },
+  { id: "rh", label: "humidity", from: ["extremes", 2], about: "how humid today is in the show so far" },
+  { id: "change", label: "change", from: ["pca", 3], about: "how much the room moves today, against usual" },
+  { id: "unusual", label: "unusual", from: ["extremes", 3], about: "how unlike the other days today is (isolation forest)" },
+];
 export function dataState(run) {
-  return TAUGHT_INPUTS.flatMap((id) => {
-    const p = run?.poses?.[id] || [];
-    return Array.from({ length: MOTORS }, (_, k) => (Number.isFinite(p[k]) ? p[k] : 0));
+  return FEATURES.map(({ from: [id, k] }) => {
+    const x = run?.poses?.[id]?.[k];
+    return Number.isFinite(x) ? x : 0;
   });
 }

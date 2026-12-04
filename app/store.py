@@ -80,8 +80,8 @@ class Show:
                     m[k] = v
                 elif k == "voices" and v in ("none", "florian"):
                     m[k] = v
-                elif k == "examples" and isinstance(v, list) and len(v) <= 64:
-                    m[k] = v                      # taught shapes: [{run, input, output}]
+                elif k in ("examples", "learned") and isinstance(v, list) and len(v) <= 64:
+                    m[k] = v                      # pairs being edited / the pairs the MLP learned: [{input, output, run?}]
             self._write_meta(m)
             return m
 

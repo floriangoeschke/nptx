@@ -67,13 +67,25 @@ sculpture at 12 hours a minute.
   isolation forest's verdict on how easily today's hours are set apart from
   all the others — the unusual combinations no single sensor shows). The
   highlighted one moves the sculpture; click another to switch.
-- **MLP**: your own mapping. Click **Teach…**, pick a moment on the
-  history slider, shape the twin with the four sliders (one per string) (*Try on sculpture*
-  shows it on the real body), then **Teach this moment**. After two or more
-  moments a small network learns from them and gives a shape for every
-  moment — slide through the history to preview it before clicking the
-  *MLP* card to let it move the sculpture. Taught shapes are kept with
-  the show; × forgets one.
+- **MLP**: your own mapping, from five plain features of today (CO₂,
+  temperature, humidity, change, unusual; each 0 = the lowest so far in the
+  show, 1 = the highest) to a shape. Click **Teach…** and make pairs of
+  features and a shape: **Random 6** to start from, **+ this moment** (the
+  moment on the history slider), **+ pair**. Pick a pair to fine-tune its
+  features and its shape with the sliders (*Move sculpture* makes the real
+  body follow), × removes one, then **Learn**. A small network learns the
+  pairs and gives a shape for every moment; slide through the history to
+  preview it before clicking the *MLP* card to let it move the sculpture.
+  The pairs are kept with the show.
+- **Test**: four sliders that move the strings by hand, on the twin and,
+  with *Move sculpture*, on the sculpture. *Done* puts the show's shape back.
+- **Terminal** (`>_` next to ⚙): what each board sends and receives
+  through the hub, in three columns (sensor box · hub · sculpture), and a
+  line to send commands to the hub.
+- **Pretend sensor** (Connect, with a hub connected): the real hub and
+  sculpture with readings from the demo's pretend room, at any speed, in a
+  separate show called *test*. The hub's own readings are ignored
+  meanwhile; *Back to the real sensor* returns to the show.
 - **Openness**: how far the sculpture may open — mostly how long the show
   has lived, partly how much the room has moved. Closed at the start.
 - **History**: slide back through every run; *Show on sculpture* makes the

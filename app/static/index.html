@@ -21,6 +21,7 @@
     <span id="nodes"></span>
   </div>
   <button id="connectBtn" class="primary">Connect</button>
+  <button id="termBtn" class="quiet" title="Terminal: what each board sends and receives">&gt;_</button>
   <button id="settingsBtn" class="quiet" title="Settings">⚙</button>
   <button id="quitBtn" class="quiet" hidden>Quit</button>
 </header>
@@ -40,6 +41,7 @@
       <div class="overlay bl" id="demoCtl" hidden>
         <span class="dim">speed</span>
         <select id="speed">
+          <option value="1">×1 · real time</option>
           <option value="60">×60 · an hour a minute</option>
           <option value="720" selected>×720 · 12 hours a minute</option>
           <option value="4320">×4320 · 3 days a minute</option>
@@ -59,16 +61,39 @@
       <h3>Readings of the data <button class="quiet" id="algoHelp" title="What are these?">?</button></h3>
       <div class="algos" id="algos"></div>
       <div class="drives" id="drives">The highlighted one moves the sculpture. Click another to switch.</div>
-      <div id="teach" hidden>
-        <h3>Teach a shape</h3>
-        <p class="dim" id="teachWhen"></p>
-        <div id="teachSliders"></div>
+      <div id="test" hidden>
+        <h3>Test the strings</h3>
+        <p class="dim">Each slider lets a string out (left: pulled in).</p>
+        <div id="testSliders" class="sliders"></div>
+        <label class="check"><input type="checkbox" id="testMove"> Move sculpture</label>
         <div class="row">
-          <button id="teachAdd" class="primary">Teach this moment</button>
-          <button id="teachTry">Try on sculpture</button>
+          <button id="testClosed">All closed</button>
+          <button id="testOpen">All open</button>
+          <button id="testDone" class="quiet">Done</button>
+        </div>
+      </div>
+      <div id="teach" hidden>
+        <h3>Teach the MLP</h3>
+        <p class="dim">Pairs of data and a shape. Pick one to change it with the sliders, then <b>Learn</b>.</p>
+        <div id="pairs"></div>
+        <div class="row">
+          <button id="pairRandom" title="Six pairs of random data and random shapes">Random 6</button>
+          <button id="pairMoment" title="The data of the moment on the history slider, with the shape the twin has now">+ this moment</button>
+          <button id="pairAdd" title="A copy of the selected pair, to change">+ pair</button>
+        </div>
+        <div id="pairEdit">
+          <h4>Today <span class="dim" id="teachWhen"></span></h4>
+          <div id="teachData" class="sliders"></div>
+          <h4>Shape</h4>
+          <div id="teachSliders" class="sliders"></div>
+          <label class="check"><input type="checkbox" id="teachMove"> Move sculpture</label>
+        </div>
+        <div class="row">
+          <button id="teachLearn" class="primary">Learn</button>
+          <button id="teachAsk" title="Set the selected pair's shape to what the MLP gives for its data">MLP's shape</button>
           <button id="teachDone" class="quiet">Done</button>
         </div>
-        <div id="teachList" class="dim"></div>
+        <p class="dim" id="teachStatus"></p>
       </div>
       <h3>Sculpture</h3>
       <div class="row">
@@ -232,6 +257,22 @@
   </section>
 </main>
 
+<!-- ========================================================== TERMINAL -->
+<div id="term" hidden>
+  <div class="termbar">
+    <span class="dim">terminal · ← from the board · → to the board</span>
+    <input id="termInput" placeholder="send to the hub, e.g. NODES" spellcheck="false" autocomplete="off">
+    <button id="termSend">Send</button>
+    <button id="termClear" class="quiet">Clear</button>
+    <button id="termClose" class="quiet" title="Close">×</button>
+  </div>
+  <div class="termcols">
+    <div><h4>Sensor box</h4><pre data-role="sensor"></pre></div>
+    <div><h4>Hub</h4><pre data-role="hub"></pre></div>
+    <div><h4>Sculpture</h4><pre data-role="body"></pre></div>
+  </div>
+</div>
+
 <!-- ============================================================ DIALOGS -->
 <dialog id="connectDlg">
   <h2>Connect</h2>
@@ -261,7 +302,8 @@
 <dialog id="helpDlg">
   <h2>Readings of the data</h2>
   <div id="helpBody"></div>
-  <p><b>MLP</b><br><span class="dim">Your own mapping, learned from examples. Pick a moment on the history slider, open <b>Teach…</b>, shape the sculpture with the four sliders (one per string) and click <b>Teach this moment</b>. After two or more, a small neural network (an MLP, learning by example as in Wekinator) gives a shape for every moment, taught or not. Slide through the history to preview it before letting it move the sculpture.</span></p>
+  <p><b>MLP</b><br><span class="dim">Your own mapping, learned from examples. Open <b>Teach…</b> and make pairs of data and a shape: <b>Random 6</b> to start from, <b>+ this moment</b> (the moment on the history slider), <b>+ pair</b>. Pick a pair to change its data (five features of today: CO₂, temperature, humidity, change, unusual; 0 = the lowest so far in the show, 1 = the highest) and its shape (one slider per string), then click <b>Learn</b>. After two or more, a small neural network (an MLP, learning by example as in Wekinator) gives a shape for every moment, taught or not. Slide through the history to preview it before letting it move the sculpture.</span></p>
+  <p><b>Test</b><br><span class="dim">Not a reading: four sliders that move the strings by hand, to try shapes on the twin and, with <i>Move sculpture</i>, on the sculpture.</span></p>
   <p class="dim">Every 12 hours each reading looks at everything gathered since the opening and gives four numbers, one per string: how far to let it out. The highlighted one moves the sculpture, scaled by its openness: closed at first, opening as the show lives.</p>
   <div class="row"><button id="helpClose" class="quiet">Close</button></div>
 </dialog>
