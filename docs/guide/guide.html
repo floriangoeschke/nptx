@@ -40,7 +40,7 @@
 <body>
 
 <h1>Weathering — step by step</h1>
-<p class="sub">From an empty Mac and a box of parts to the running installation. Florian Goeschke (NPTX) · Miguel Angel Crozzoli (data, software) · guide for version 0.2 · November 2026</p>
+<p class="sub">Weathering is a 3-D data display sculpture based on Florian’s kinetic NPTX sculpture and Miguel’s Dark Sonification system. Guide for version 0.2, December 2026.</p>
 
 <figure><img style="max-width:88%;margin:8px auto" src="img/live.png" alt="The app's Live view: the twin inside the day rings, the room, the readings and the sculpture's pulls.">
 <figcaption>What it looks like when it runs: the twin of the sculpture inside one ring per day, the room's CO₂, temperature and humidity, the readings of the data, and the pulls the motors are given.</figcaption></figure>
@@ -178,6 +178,7 @@
   <li><b>System Settings → Sound</b>: choose the interface as <b>Output</b> and as <b>Input</b>. Both at the same sample rate (Audio MIDI Setup → the interface → 48 000 Hz for in and out).</li>
   <li>Amplifier volume <b>low</b> to start.</li>
   <li>Double-click <b>Weathering live sound.command</b> (instead of Weathering.command). Click <b>Touch</b> or knock on a panel.</li>
+  <li><b>Choose the sound</b> in ⚙ → <b>Sound</b>. <i>Panels + CoFlo only</i> (the default): each panel's own feedback, held in check by CoFlo. <i>With Florian's voices</i>: three resonator voices (bar, skin, wire) colour the feedback; which one leads follows the kind of hour. It switches at once, so you can compare both on the panels.</li>
 </ol>
 <p class="see">silence until the knock; then the panel rings for a few seconds and dies away. The top bar says <i>sound on</i> (if it says <i>different sample rates</i>, go back to step 2). Early in the show it barely answers (the sculpture is closed); it rings longer as the show opens.</p>
 <div class="note">Safety: an automatic gain and a limiter are always on. If it ever howls, close the Terminal window (or turn the amp down). Calibrating on the real panels: see README → Sound (<code>WX_DEBUG=1</code> writes meters to <code>~/.weathering/sound.log</code>).</div>
@@ -190,7 +191,7 @@
   <li>Double-click <b>Weathering live sound.command</b> (or <b>Weathering.command</b> without the panels' sound).</li>
   <li>Top bar: three green dots — <b>Hub connected</b>, <b>sensor</b>, <b>sculpture</b>. If the hub isn't found: <b>Connect</b> → its port. The sensor dot turns green with its first reading (within 5 minutes; a few seconds after it powers up).</li>
   <li><b>⚙ → Start a new show…</b> → a name (e.g. <i>Athens 2026</i>). Everything from setting up stays in the old show; the new one starts closed: the sculpture winds all strings in now.</li>
-  <li>In ⚙ check: <b>Runs at</b> <code>06:00, 18:00</code> · <b>Show length</b> (days: it is fully open around the last day) · <b>Glide</b> (how slowly it moves) · <b>Moves</b>: <i>at the runs</i> (default) or <i>live</i> (it also follows every reading in between). <b>Save</b>.</li>
+  <li>In ⚙ check: <b>Runs at</b> <code>06:00, 18:00</code> · <b>Show length</b> (days: it is fully open around the last day) · <b>Glide</b> (how slowly it moves) · <b>Sound</b>: <i>panels + CoFlo only</i> (default) or <i>with Florian's voices</i> (F5) · <b>Moves</b>: <i>at the runs</i> (default) or <i>live</i> (it also follows every reading in between). <b>Save</b>.</li>
   <li>Optional check: <b>Run now</b> reads the data at once (on a new show: still closed, there isn't enough data yet).</li>
 </ol>
 <figure><img src="img/settings.png" alt="The settings dialog: run times, show length, glide, moves, export, start a new show." style="max-width:62%"></figure>
