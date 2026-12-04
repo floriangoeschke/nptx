@@ -538,7 +538,8 @@ function openSettings() {
   $("glide").value = S.meta.glide_s ?? 60;
   $("moves").value = S.meta.moves === "live" ? "live" : "runs";
   $("voices").value = S.meta.voices === "florian" ? "florian" : "none";
-  $("voices").closest("label").hidden = S.backend.kind !== "local";   // sound runs only in the local app
+  $("voices").disabled = S.backend.kind !== "local";                  // sound runs only in the local app
+  $("voicesNote").hidden = S.backend.kind === "local";
   $("resetDemo").hidden = S.backend.kind !== "demo";
   $("newShow").hidden = S.backend.kind !== "local";
   $("settingsDlg").showModal();
