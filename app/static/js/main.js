@@ -152,7 +152,7 @@ async function doRun(at, manual) {
     run.run = (prev?.run || 0) + 1;
     if (manual) run.manual = true;
     if (S.taught) {
-      run.poses.taught = S.taught.net.predict(dataState(run)).map((x) => +x.toFixed(3));
+      run.poses.taught = S.taught.predict(dataState(run)).map((x) => +x.toFixed(3));
       if (S.meta.driving === "taught") {
         run.driving = "taught";
         run.sent = toPulls(run.poses.taught, run.openness);
@@ -180,7 +180,7 @@ function maybeLive() {
   S.lastLive = Date.now();
   const run = runPipeline(S.readings, now(), prev, { showDays: S.meta.show_days, driving: S.meta.driving });
   let pulls = run.sent;
-  if (S.meta.driving === "taught" && S.taught) pulls = toPulls(S.taught.net.predict(dataState(run)), run.openness);
+  if (S.meta.driving === "taught" && S.taught) pulls = toPulls(S.taught.predict(dataState(run)), run.openness);
   sendPose(pulls, LIVE_GLIDE_S);
 }
 
@@ -500,7 +500,7 @@ function wireUi() {
     const pr = selPair();
     if (!S.taught) return toast(`Make at least ${MIN_EXAMPLES} pairs and Learn first`);
     if (!pr) return;
-    pr.output = S.taught.net.predict(pr.input).map((x) => +x.toFixed(3));
+    pr.output = S.taught.predict(pr.input).map((x) => +x.toFixed(3));
     pairsChanged(); renderTeach(); teachMoved();
   };
   $("pairRandom").onclick = () => addPairs(Array.from({ length: 6 }, () => ({
@@ -609,14 +609,19 @@ function toast(text) {
 // learns from those pairs and gives a shape for every moment.
 function recomputeTaught() {
   // the pairs the MLP last learned (older shows: their examples, learned as they were taught)
-  S.taught = trainTaught(S.meta.learned || S.meta.examples || []);
+  const learnedWith = S.meta.learned_features || FEATURES.map((f) => f.id);
+  S.taught = trainTaught(S.meta.learned || S.meta.examples || [], featureIdx(learnedWith));
   for (const r of S.runs) {
-    if (S.taught) r.poses.taught = S.taught.net.predict(dataState(r)).map((x) => +x.toFixed(3));
+    if (S.taught) r.poses.taught = S.taught.predict(dataState(r)).map((x) => +x.toFixed(3));
     else delete r.poses.taught;
   }
 }
 
 function teachRun() { return S.view !== null ? S.runs[S.view] : S.runs.at(-1); }
+// the features ticked for the MLP (ids), and their indices in a pair's input
+const usedFeatures = () => (S.meta.features?.length ? S.meta.features : FEATURES.map((f) => f.id)).filter((id) => FEATURES.some((f) => f.id === id));
+const featureIdx = (ids) => FEATURES.map((f, i) => (ids.includes(f.id) ? i : -1)).filter((i) => i >= 0);
+
 // pairs from older versions (16 inputs, 6 servos) are left out
 const pairs = () => (S.meta.examples = (S.meta.examples || []).filter((e) => e?.input?.length === N_FEATURES && e?.output?.length === MOTORS));
 const selPair = () => pairs()[S.pair] || null;
@@ -653,6 +658,15 @@ function pairLabel(e, i) {
 
 function renderTeach() {
   const ex = pairs();
+  const used = usedFeatures();
+  $("featureBoxes").innerHTML = FEATURES.map((f) => `<label title="${f.about}"><input type="checkbox" data-f="${f.id}"${used.includes(f.id) ? " checked" : ""}> ${f.label}</label>`).join("");
+  for (const cb of $("featureBoxes").querySelectorAll("input")) cb.onchange = () => {
+    const next = FEATURES.map((f) => f.id).filter((id) => (id === cb.dataset.f ? cb.checked : used.includes(id)));
+    if (!next.length) { cb.checked = true; return toast("Keep at least one feature"); }
+    S.meta.features = next;
+    S.backend.saveSettings({ features: next }).catch(() => {});
+    renderTeach();
+  };
   const box = $("pairs");
   box.innerHTML = ex.map((e, i) => `<div class="pair${i === S.pair ? " on" : ""}" data-i="${i}" title="${e.run ? fmtShort(e.unix) : ""}"><span>${pairLabel(e, i)}</span><button data-x="${i}" title="Remove this pair">×</button></div>`).join("")
     || '<span class="dim">No pairs yet.</span>';
@@ -670,7 +684,9 @@ function renderTeach() {
   $("pairEdit").hidden = !pr;
   if (pr) {
     $("teachWhen").textContent = pr.run ? `· run ${pr.run}, ${fmtShort(pr.unix)}` : "";
-    sliders($("teachData"), [{ labels: FEATURES.map((f) => f.label), titles: FEATURES.map((f) => f.about) }], pr.input, false, (k, v) => { pr.input[k] = v; pairsChanged(); });
+    const idx = featureIdx(usedFeatures());
+    sliders($("teachData"), [{ labels: idx.map((i) => FEATURES[i].label), titles: idx.map((i) => FEATURES[i].about) }], idx.map((i) => pr.input[i]), false,
+      (k, v) => { pr.input[idx[k]] = v; pairsChanged(); });
     sliders($("teachSliders"), [{ labels: Array.from({ length: MOTORS }, (_, k) => `string ${k + 1}`) }], pr.output, false,
       (k, v) => { pr.output[k] = v; pairsChanged(); teachMoved(); });
   }
@@ -682,7 +698,8 @@ function renderTeach() {
 
 function renderTeachStatus() {
   const n = pairs().length, learned = S.meta.learned || null;
-  const same = learned && JSON.stringify(learned) === JSON.stringify(pairs());
+  const same = learned && JSON.stringify(learned) === JSON.stringify(pairs())
+    && JSON.stringify(S.meta.learned_features || FEATURES.map((f) => f.id)) === JSON.stringify(usedFeatures());
   $("teachStatus").textContent = n < MIN_EXAMPLES ? `Make at least ${MIN_EXAMPLES} pairs.`
     : !S.taught ? `${n} pairs · not learned yet`
     : `${n} pairs · ${same ? "learned" : "changed since the last Learn"} · off by ${Math.max(0.1, Math.sqrt(S.taught.err) * 100).toFixed(1)}%`;
@@ -727,11 +744,12 @@ async function learn() {
   if (ex.length < MIN_EXAMPLES) return toast(`Make at least ${MIN_EXAMPLES} pairs`);
   S.meta.examples = ex;
   S.meta.learned = JSON.parse(JSON.stringify(ex));
+  S.meta.learned_features = usedFeatures();
   clearTimeout(saveTimer);
-  await S.backend.saveSettings({ examples: ex, learned: S.meta.learned });
+  await S.backend.saveSettings({ examples: ex, learned: S.meta.learned, learned_features: S.meta.learned_features });
   recomputeTaught();
   renderTeach(); renderAlgos();
-  toast(`MLP learned ${ex.length} pairs`);
+  toast(`MLP learned ${ex.length} pairs, from ${S.meta.learned_features.map((id) => FEATURES.find((f) => f.id === id).label).join(", ")}`);
 }
 
 // ================================================================= test

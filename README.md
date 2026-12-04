@@ -69,7 +69,8 @@ sculpture at 12 hours a minute.
   highlighted one moves the sculpture; click another to switch.
 - **MLP**: your own mapping, from five plain features of today (CO₂,
   temperature, humidity, change, unusual; each 0 = the lowest so far in the
-  show, 1 = the highest) to a shape. Click **Teach…** and make pairs of
+  show, 1 = the highest; tick only the ones to use, e.g. CO₂ and change) to
+  a shape. Click **Teach…** and make pairs of
   features and a shape: **Random 6** to start from, **+ this moment** (the
   moment on the history slider), **+ pair**. Pick a pair to fine-tune its
   features and its shape with the sliders (*Move sculpture* makes the real

@@ -80,6 +80,9 @@ class Show:
                     m[k] = v
                 elif k == "voices" and v in ("none", "florian"):
                     m[k] = v
+                elif k in ("features", "learned_features") and isinstance(v, list) and len(v) <= 16 \
+                        and all(isinstance(x, str) and len(x) <= 20 for x in v):
+                    m[k] = v                      # the features the MLP uses: ids, e.g. ["co2", "change"]
                 elif k in ("examples", "learned") and isinstance(v, list) and len(v) <= 64:
                     m[k] = v                      # pairs being edited / the pairs the MLP learned: [{input, output, run?}]
             self._write_meta(m)

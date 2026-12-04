@@ -326,3 +326,12 @@ test("the pretend sensor sends a day of readings as the sensor board would", () 
   assert.equal(ev[0].reading.lux, null);
   assert.equal(s.now, 1_790_000_000 + DAY);
 });
+
+test("the MLP learns only from the ticked features", () => {
+  const ex = [{ input: [0, 0.3, 0.9, 0, 0.5], output: [0.1, 0.1, 0.1, 0.1] }, { input: [1, 0.7, 0.1, 1, 0.5], output: [0.9, 0.9, 0.9, 0.9] }];
+  const t = trainTaught(ex, [0, 3]);                              // CO₂ and change
+  assert.equal(t.net.nIn, 2);
+  const a = t.predict([1, 0, 0, 1, 0]), b = t.predict([1, 1, 1, 1, 1]);
+  assert.deepEqual(a, b, "the unticked features change nothing");
+  assert.ok(a[0] > 0.7 && t.predict([0, 1, 1, 0, 1])[0] < 0.3);
+});

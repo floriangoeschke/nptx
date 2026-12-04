@@ -78,11 +78,15 @@ export class MLP {
 // Train on a show's examples ({input, output}); null when there are too few.
 export const MIN_EXAMPLES = 2;
 export const N_FEATURES = 5;
-export function trainTaught(examples) {
+// use: the indices of the features to learn from (default: all). Pairs keep
+// every feature; the network sees only these. predict() takes all five.
+export function trainTaught(examples, use = null) {
   // pairs from older versions (6 servos; 16 inputs) don't fit: skip them
   examples = (examples || []).filter((e) => e?.output?.length === 4 && e?.input?.length === N_FEATURES);
-  if (examples.length < MIN_EXAMPLES) return null;
-  const net = new MLP(examples[0].input.length);
-  const err = net.train(examples);
-  return { net, err };
+  use = (use && use.length ? use : [...Array(N_FEATURES).keys()]).filter((i) => i >= 0 && i < N_FEATURES);
+  if (examples.length < MIN_EXAMPLES || !use.length) return null;
+  const pick = (x) => use.map((i) => x[i]);
+  const net = new MLP(use.length);
+  const err = net.train(examples.map((e) => ({ input: pick(e.input), output: e.output })));
+  return { net, err, use, predict: (x) => net.predict(pick(x)) };
 }
