@@ -95,8 +95,9 @@ sculpture at 12 hours a minute.
   counts as heard until the hub reports it LOST (30 s without its hello).
 - **Openness**: how far the sculpture may open — mostly how long the show
   has lived, partly how much the room has moved. Closed at the start.
-- **History**: slide back through every run; *Show on sculpture* makes the
-  body take that day's shape again.
+- **History**: slide back through every run, through whichever reading is
+  selected (click another card to see the same past through it; MLP uses the
+  latest learned pairs). *Show on sculpture* makes the body take that shape.
 
 ## Sound
 

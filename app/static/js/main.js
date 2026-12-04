@@ -168,7 +168,7 @@ async function doRun(at, manual) {
     run.context = soundContext(run, labelHours(S.readings, run));
     S.runs.push(run);
     await S.backend.addRun(run);
-    if (!handsOn()) sendPose(run.sent);         // testing or teaching by hand: the run waits
+    if (!handsOn()) { sendPose(run.sent); S.pastOnBody = false; }   // testing or teaching by hand: the run waits
     if (S.view === null) renderAll();
     else renderHistory();
   } finally {
@@ -230,8 +230,16 @@ function frame(t) {
 function mainPose() {
   if (S.testing) return toPulls(S.testPose, 1);
   if (S.teaching) return toPulls(selPair()?.output || CLOSED().map(() => 0), 1);
-  if (S.view !== null) return S.runs[S.view]?.sent || CLOSED();
+  if (S.view !== null) return lensPose(S.runs[S.view]) || CLOSED();
   return S.body || S.sentPose || CLOSED();
+}
+
+// a run's shape through the lens chosen now (history is read through any lens,
+// not the one that was driving then)
+function lensPose(run) {
+  if (!run) return null;
+  const p = run.poses?.[S.meta.driving];
+  return p ? toPulls(p, run.openness) : run.sent;
 }
 
 function currentColor() {
@@ -407,7 +415,7 @@ function renderAlgos() {
   }
   for (const el of box.children) {
     const id = el.dataset.id;
-    el.classList.toggle("on", id === "test" ? S.testing : id === (run?.driving || S.meta.driving));
+    el.classList.toggle("on", id === "test" ? S.testing : id === (S.view !== null ? S.meta.driving : run?.driving || S.meta.driving));
     el.classList.toggle("off", id === "taught" && !S.taught);
     const cv = el.querySelector("canvas");
     const w = cv.clientWidth, dpr = devicePixelRatio || 1;
@@ -420,15 +428,15 @@ function renderAlgos() {
 }
 
 async function setDriving(id) {
-  if (S.view !== null) return toast("Back to now first");
   if (id === "taught" && !S.taught) { openTeach(); return toast(`Make at least ${MIN_EXAMPLES} pairs and Learn first`); }
   S.meta.driving = id;
   await S.backend.saveSettings({ driving: id });
   const run = S.runs.at(-1);
   if (run) {
     run.driving = id;
-    if (run.poses[id]) { run.sent = toPulls(run.poses[id], run.openness); sendPose(run.sent); }
+    if (run.poses[id]) { run.sent = toPulls(run.poses[id], run.openness); if (!S.pastOnBody) sendPose(run.sent); }
   }
+  if (S.view !== null) { renderHistory(); return toast(`History through ${CARDS[id].label} (it also moves the sculpture now)`); }
   renderAlgos();
   toast(`${CARDS[id].label} moves the sculpture now`);
 }
@@ -494,11 +502,12 @@ function wireUi() {
   };
   $("histNow").onclick = () => {
     S.view = null;
+    S.pastOnBody = false;
     const run = S.runs.at(-1);
     if (run) sendPose(run.sent);
     renderHistory();
   };
-  $("histToBody").onclick = () => { const r = S.runs[S.view]; if (r) { sendPose(r.sent); toast(`The sculpture takes run ${r.run}'s shape`); } };
+  $("histToBody").onclick = () => { const r = S.runs[S.view]; if (r) { S.pastOnBody = true; sendPose(lensPose(r)); toast(`The sculpture takes run ${r.run}'s shape through ${CARDS[S.meta.driving].label}`); } };
   $("algoHelp").onclick = () => {
     $("helpBody").innerHTML = ALGORITHM_IDS.map((id) => `<p><b>${ALGORITHMS[id].label}</b>${id === "som" ? " <span class=\"dim\">(default)</span>" : ""}<br><span class="dim">${ALGORITHMS[id].about}</span></p>`).join("");
     $("helpDlg").showModal();
