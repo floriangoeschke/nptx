@@ -89,6 +89,7 @@ function onEvent(ev) {
     if (ev.lost) toast("The hub was unplugged");
     // (re)connected: make sure the sculpture holds the current shape
     if (S.connected && !was && S.sentPose) setTimeout(() => sendPose(S.sentPose), 1200);
+    if (S.connected && !was && S.wantSim) { S.wantSim = false; setTimeout(startSim, 300); }   // from the demo: keep its sensor
     renderStatus();
   } else if (ev.type === "line") {
     term.add(lineBoard(ev.line, "in"), "in", ev.line, ev.ignored ? "ign" : ev.sim ? "sim" : "");
@@ -312,20 +313,26 @@ function renderAll() {
 
 function renderStatus() {
   const b = S.backend;
-  let text, cls;
-  if (!b) { text = "Not connected"; cls = ""; }
-  else if (b.kind === "demo") { text = `Demo ×${b.speed}`; cls = "ok"; }
-  else if (S.connected) { text = b.kind === "local" ? "Hub connected" : "Hub connected (USB)"; cls = "ok"; }
-  else { text = b.kind === "local" ? "Hub not connected" : "Not connected"; cls = "warn"; }
-  $("statusText").innerHTML = `<span class="dot ${cls}"></span>${text}`;
+  const demo = b?.kind === "demo";
+  const hubOk = !demo && S.connected;
+  const item = (cls, label, title) => `<span title="${title}"><span class="dot ${cls}"></span>${label}</span>`;
   const fresh = (role) => S.nodes[role] && (Date.now() - S.nodes[role].seen) / 1000 < (role === "sensor" ? Math.max(NODE_STALE_S, 2.5 * 300) : NODE_STALE_S * 4);
-  $("nodes").innerHTML = ["sensor", "body"].map((role) => {
-    const ok = b?.kind === "demo" || (S.connected && fresh(role));
-    const lame = role === "body" && ok && (!S.bodyHomed || S.bodyFound !== 15);
+  // ● hub ● sensor/demo ● sculpture: the demo stands in for the sensor only
+  $("statusText").innerHTML = item(hubOk ? "ok" : b?.kind === "local" ? "warn" : "", "hub",
+    hubOk ? `hub connected${b.kind === "serial" ? " (USB, this browser)" : ""}` : "no hub connected");
+  const speed = (S.sim || b)?.speed;
+  const sensor = demo || S.sim
+    ? item("ok", `demo ×${speed}`, `demo sensor: readings from a pretend room${S.sim ? "; the sensor box's readings are ignored" : ""}`)
+    : item(hubOk && fresh("sensor") ? "ok" : "", "sensor", "sensor box");
+  let body;
+  if (!hubOk) body = item("", "sculpture", "no sculpture connected: only the twin moves");
+  else {
+    const ok = fresh("body");
+    const lame = ok && (!S.bodyHomed || S.bodyFound !== 15);
     const why = !S.bodyHomed ? "the sculpture needs Set slack (Boards)" : `motors answering: ${[0, 1, 2, 3].filter((k) => S.bodyFound & (1 << k)).map((k) => k + 1).join(", ") || "none"}`;
-    const pretend = role === "sensor" && S.sim;
-    return `<span title="${pretend ? "pretend sensor: the hub's readings are ignored" : role === "sensor" ? "sensor box" : lame ? why : "sculpture"}"><span class="dot ${pretend ? "warn" : lame ? "warn" : ok ? "ok" : ""}"></span>${pretend ? "pretend sensor" : role === "sensor" ? "sensor" : "sculpture"}</span>`;
-  }).join(" ");
+    body = item(lame ? "warn" : ok ? "ok" : "", "sculpture", lame ? why : "sculpture");
+  }
+  $("nodes").innerHTML = `${sensor} ${body}`;
   $("connectBtn").textContent = S.connected && b?.kind !== "demo" ? "Connected" : "Connect";
   if (b?.kind === "local" && S.sound) $("soundState").textContent = { ready: "sound on", starting: "sound starting…", missing: "no SuperCollider: silent", off: "sound off", stopped: "sound stopped",
     rates: "no sound: sound card in and out at different sample rates (Audio MIDI Setup)", failed: "no sound: the sound card didn't start (see sound.log)" }[S.sound] || "";
@@ -547,23 +554,26 @@ async function openConnect() {
     for (const p of st.ports) {
       const on = st.link.connected && st.link.port === p.device;
       box.append(choice(`${on ? "✓ " : ""}${p.esp ? "ESP32 · " : ""}${p.device}`, on ? "the hub is here" : p.label, async () => {
-        if (S.backend.kind !== "local") await use(new LocalBackend());
+        if (S.backend.kind !== "local") { S.wantSim = S.backend.kind === "demo"; await use(new LocalBackend()); }
         await S.backend.connect(p.device);
       }));
     }
     if (!st.ports.length) box.append(Object.assign(document.createElement("p"), { className: "dim", textContent: "No USB ports found: plug the hub in and open this again." }));
     if (st.link.port) box.append(choice("Disconnect the hub", "frees its USB port (to set it up in Boards)", () => S.backend.disconnect()));
-    if (st.link.connected) box.append(simChoice());
   } else if (SerialBackend.supported()) {
-    if (S.backend.kind === "serial" && S.connected) box.append(simChoice());
-    else box.append(choice("Hub on USB", "pick the ESP32 in Chrome's list", async () => {
+    if (!(S.backend.kind === "serial" && S.connected)) box.append(choice("Hub on USB", "pick the ESP32 in Chrome's list", async () => {
       const port = await navigator.serial.requestPort();
+      const wasDemo = S.backend.kind === "demo";
       await use(new SerialBackend(port));
+      if (wasDemo && S.connected) await startSim();     // the demo keeps standing in for the sensor
     }));
   } else {
     box.append(Object.assign(document.createElement("p"), { className: "dim", textContent: "Connecting a hub needs Chrome or Edge on a computer." }));
   }
-  box.append(choice("Demo", "a pretend room and sculpture, fast — nothing is sent to hardware", async () => { await stopSim(false); await use(new DemoBackend(Number($("speed").value))); }));
+  const hubOn = S.backend.kind !== "demo" && S.connected;
+  if (hubOn) box.append(simChoice());
+  else box.append(choice(S.backend.kind === "demo" ? "✓ Demo" : "Demo", "readings from a pretend room, as fast as you like. Connect a hub too and the real hub and sculpture follow them",
+    async () => { await stopSim(false); await use(new DemoBackend(Number($("speed").value))); }));
   $("connectDlg").showModal();
 }
 
@@ -827,7 +837,7 @@ const term = {
       if (only && role !== only) continue;
       const stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
       pre.innerHTML = this.lines[role].map((l) => {
-        const tag = l.cls === "ign" ? " (ignored: pretend sensor)" : l.cls === "sim" ? " (pretend)" : "";
+        const tag = l.cls === "ign" ? " (ignored: demo sensor on)" : l.cls === "sim" ? " (demo)" : "";
         const cls = [l.dir === "out" ? "out" : "", l.cls].filter(Boolean).join(" ");
         return `<span class="t">${l.t}</span> ${l.dir === "out" ? "→" : "←"} <span class="${cls}">${esc(l.line)}</span>${tag}`;
       }).join("\n");
@@ -872,8 +882,8 @@ function wireTerm() {
 // demo's room) at any speed, kept in a separate show ("test").
 function simChoice() {
   return S.sim
-    ? choice("Back to the real sensor", `the show "${S.simPrev || "show"}" again; the test show stays on this computer`, () => stopSim(true))
-    : choice("Pretend sensor", "the real hub and sculpture, with readings from a pretend room, as fast as you like (a separate show: test)", startSim);
+    ? choice("Real sensor", `the sensor box's readings again, in the show "${S.simPrev || "show"}"; the test show stays`, () => stopSim(true))
+    : choice("Demo sensor", "the real hub and sculpture, with readings from a pretend room, as fast as you like (a separate show: test)", startSim);
 }
 
 async function startSim() {
@@ -887,7 +897,7 @@ async function startSim() {
     onLine: (line) => S.backend.simReading(line) });
   S.sim.start();
   renderSimUi(); renderStatus();
-  toast("Pretend sensor on: readings from a pretend room; the hub's own readings are ignored");
+  toast("Demo sensor: readings from a pretend room; the real hub and sculpture follow them");
 }
 
 async function stopSim(reopen) {
@@ -897,7 +907,7 @@ async function stopSim(reopen) {
   if (reopen) {
     if (S.backend.kind === "local") await switchLocal(S.simPrev || "show");
     else { S.backend.openShowHere("online"); await reloadShow(); }
-    toast("Real sensor again");
+    toast("The sensor box again");
   }
   renderSimUi(); renderStatus();
 }
@@ -918,7 +928,7 @@ async function reloadShow() {
 function renderSimUi() {
   const demo = S.backend?.kind === "demo";
   $("demoBanner").hidden = !demo && !S.sim;
-  $("demoBanner").textContent = demo ? "Demo · no hardware" : "Pretend sensor · real hub and sculpture";
+  $("demoBanner").textContent = demo ? "Demo · no hub: only the twin moves" : "Demo sensor · real hub and sculpture";
   $("demoCtl").hidden = !demo && !S.sim;
 }
 

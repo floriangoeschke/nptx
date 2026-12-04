@@ -83,10 +83,12 @@ sculpture at 12 hours a minute.
 - **Terminal** (`>_` next to ⚙): what each board sends and receives
   through the hub, in three columns (sensor box · hub · sculpture), and a
   line to send commands to the hub.
-- **Pretend sensor** (Connect, with a hub connected): the real hub and
-  sculpture with readings from the demo's pretend room, at any speed, in a
-  separate show called *test*. The hub's own readings are ignored
-  meanwhile; *Back to the real sensor* returns to the show.
+- **Demo** (Connect): stands in for the sensor box only. Readings come
+  from a pretend room at any speed (×1 to ×4320, +1 day). Without a hub only
+  the twin moves; with a hub connected the real hub and sculpture follow,
+  the readings go to a separate show called *test*, and the sensor box's
+  own readings are ignored meanwhile. *Real sensor* returns to the show.
+  The top bar shows ● hub ● sensor/demo ● sculpture.
 - **Openness**: how far the sculpture may open — mostly how long the show
   has lived, partly how much the room has moved. Closed at the start.
 - **History**: slide back through every run; *Show on sculpture* makes the
