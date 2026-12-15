@@ -14,11 +14,11 @@
 
 - The jitterbug (vector equilibrium → icosahedron → octahedron):
   R. Buckminster Fuller, *Synergetics* (1975). NPTX, from *anaptyxe*
-  (unfold), is Florian's four-string version. `app/static/js/twin.js`
+  (unfold). `app/static/js/twin.js`
   ports his geometry and position-based solver from three.js to plain
   canvas.
 - Dynamixel Protocol 2.0 (ROBOTIS): packets, CRC-16 (poly 0x8005) and Sync
-  Write, hand-written after Florian's sketch; no ROBOTIS library is used.
+  Write; no ROBOTIS library is used.
 - Sensirion SCD30 / SCD41 I²C commands from Sensirion's datasheets, written
   with Wire (no driver library).
 - PCA, k-means (with k-means++ seeding: Arthur & Vassilvitskii, 2007),
@@ -37,12 +37,12 @@
   with complexity-controlled gain dynamics*, NIME 2020. Complexity measured
   with random projection (Chris Kiefer, SMC 2023).
 - The optional resonator voices in `sc/weathering_sound.scd` (bar, skin,
-  wire; off by default) are by Florian Goeschke, written with Claude from
+  wire; off by default), written with Claude from
   textbook modal physics (free-free bar modes, circular-membrane Bessel
   zeros, detuned delay-line strings). Inspired by **Polyharpye** — Alberto
   de Campo, *Polyharpye Reclaimed*, xCoAx 2020
   (<https://2020.xcoax.org/adc/>): playing sound sources through a network
-  of resonators. No Polyharpye code is used.
+  of resonators.
 - The app's shape (browser over Web Serial, firmware installed from the
   page, ESP-NOW boards that find each other) follows Miguel's
   [calum-organ](https://github.com/mCrozzoli/calum-organ).
