@@ -8,7 +8,6 @@
 - **Miguel Angel Crozzoli** — data, algorithms, software, firmware design.
 - Built with **Claude** (Anthropic) as a co-designing agent.
 
-☐ Florian to confirm his credit line and affiliation.
 
 ## Ideas and methods
 
