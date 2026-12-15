@@ -40,7 +40,8 @@
 <body>
 
 <h1>Weathering — step by step</h1>
-<p class="sub">Weathering is a 3-D data display sculpture based on Florian’s kinetic NPTX sculpture and Miguel’s Dark Sonification system. Guide for version 0.2, December 2026.</p>
+<p class="sub">Last updated: 4 December 2026</p>
+<p class="sub">Weathering combines Dark Sonification with a kinetic sculpture (NPTX) as a 3-D auditory display. Guide for version 0.2, December 2026.</p>
 
 <figure><img style="max-width:88%;margin:8px auto" src="img/live.png" alt="The app's Live view: the twin inside the day rings, the room, the readings and the sculpture's pulls.">
 <figcaption>What it looks like when it runs: the twin of the sculpture inside one ring per day, the room's CO₂, temperature and humidity, the readings of the data, and the pulls the motors are given.</figcaption></figure>
@@ -55,9 +56,17 @@
   <div><b>G</b> Start the show</div>
   <div><b>H</b> Leave it running for weeks</div>
   <div><b>I</b> If something goes wrong</div>
+  <div><b>J</b> Testing and teaching: demo sensor, Test, MLP, terminal</div>
 </div>
 
-<div class="note"><b>How it fits together.</b> The <b>sensor box</b> (an ESP32 with the SCD30) reads the room every 5 minutes and sends it by radio to the <b>hub</b> (an ESP32 on a USB cable to the computer). The computer keeps every reading. Twice a day (06:00 and 18:00) it reads everything again and sends the <b>sculpture</b> (an ESP32 with the four Dynamixel motors) four pulls by radio — one per string. The show starts closed and opens as it lives. SuperCollider plays the four panels' feedback, silent until someone touches the sculpture.</div>
+<h3>How it fits together</h3>
+<p>The setup consists of three ESP32 microcontrollers linked in an ESP-NOW network: a <b>sensor box</b> with an SCD30 air quality sensor, the <b>sculpture</b> with four Dynamixel XL430-W250 motors, and a <b>hub</b> connected via serial to the host computer. Sensor readings are sent every one to five minutes and collected by the Dark Sonification system,¹ which accumulates air data over several weeks. Every reading is added to this record and, according to the chosen algorithmic lens (SOM, PCA, k-means, IForest, MLP), forwarded to the four motors sitting inside the sculpture in a tetrahedral configuration. The sculpture's structure is based on Buckminster Fuller's vector equilibrium,² shifting from cuboctahedron via icosahedron to octahedron as the motors pull the structure tight or let it loose. Electroacoustic feedback is induced via the eight triangular acoustic panels and DSP resonators in SuperCollider. Changing the length of the sculpture's strings by winding them onto the motors' spools shifts the peak frequency of the feedback. This shift is additionally regulated by CoFlo in SuperCollider,³ following the feedback's complexity, measured by Random Projection Complexity.⁴ The sculpture's name, NPTX, is a compressed form of the Greek term <i>anaptyxe</i> (ἀνάπτυξις), referring both to the process of unfolding and, in linguistics, to the insertion of a vowel between two consonants.</p>
+<div class="sub" style="font-size:9pt">
+<p>¹ Miguel Angel Crozzoli, <i>Dark Sonification</i>, Intelligent Instruments Lab, https://iil.is/research/darksonification.</p>
+<p>² R. Buckminster Fuller, in collaboration with E. J. Applewhite, <i>Synergetics: Explorations in the Geometry of Thinking</i> (New York: Macmillan, 1975), sec. 460.00. Online edition: https://rwgrayprojects.com/synergetics/s04/p6000.html.</p>
+<p>³ C. Kiefer, D. Overholt, and A. Eldridge, “Shaping the Behaviour of Feedback Instruments with Complexity-Controlled Gain Dynamics,” in <i>Proceedings of the International Conference on New Interfaces for Musical Expression (NIME)</i>, 2020, 343–348.</p>
+<p>⁴ C. Kiefer, “Dynamical Complexity Measurement with Random Projection: A Metric Optimised for Realtime Signal Processing,” in <i>Proceedings of the Sound and Music Computing Conference (SMC)</i>, Stockholm, 2023.</p>
+</div>
 <figure><img style="max-width:88%;margin:8px auto" src="img/diagram.png" alt="Sensor box sends by radio to the hub; the hub is on USB to the computer; the hub sends by radio to the sculpture; a sound card links the computer to the piezos and exciters."></figure>
 
 <!-- ================================================================== A -->
@@ -108,8 +117,8 @@
   <li>The first time macOS may say it <i>cannot be opened</i> or <i>cannot verify the developer</i>. Click <b>Done</b>/<b>OK</b>, then <b>right-click</b> (or Control-click) the file → <b>Open</b> → <b>Open</b>. (On macOS 15: System Settings → Privacy &amp; Security → scroll down → <b>Open Anyway</b>.) You only do this once per file.</li>
   <li>A Terminal window opens and says <i>one-time setup…</i> (about 15 s, the first time only), then the app opens in your browser.</li>
 </ol>
-<p class="see">the Live view with “Demo” in the top bar. Twelve hours pass every minute; after a minute or two the rings fill, the readings change and the twin starts to open. You may hear the four virtual panels now and then (an imaginary visitor knocks); <b>Touch</b> knocks too.</p>
-<p>Try: click another reading (SOM, PCA, k-means, IForest) to let it move the twin; slide <b>history</b> back; <b>Teach…</b> to shape your own mapping (MLP). To stop: click <b>Quit</b> at the top right, then close the Terminal window.</p>
+<p class="see">the Live view; the top bar says <b>● hub ● demo ×720 ● sculpture</b> (hub and sculpture stay red: there is no hardware, only the twin moves). Twelve hours pass every minute; after a minute or two the rings fill, the readings change and the twin starts to open. You may hear the four virtual panels now and then (an imaginary visitor knocks); <b>Touch</b> knocks too.</p>
+<p>Try: click another reading (SOM, PCA, k-means, IForest) to let it move the twin; slide <b>history</b> back; <b>Teach…</b> to make your own mapping (MLP, J4); <b>Test</b> to move the strings by hand (J3); <b>&gt;_</b> for the terminal (J5). To stop: click <b>Quit</b> at the top right, then close the Terminal window.</p>
 <div class="note">The demo keeps its pretend show separate from the real one, so nothing you do here ends up in the exhibition.</div>
 
 <!-- ================================================================== C -->
@@ -121,11 +130,11 @@
   <li>Plug <b>one</b> ESP32 into the Mac with a USB <b>data</b> cable.</li>
   <li><b>Connect a board…</b> → Chrome lists the ports → pick the ESP32 (it is called something like <code>cu.usbserial-…</code>, <code>cu.SLAB_USBtoUART</code> or <code>cu.wchusbserial…</code>, not Bluetooth) → <b>Connect</b>.</li>
   <li>The panel says <i>No Weathering firmware on this board yet</i> (or which part it has). Click <b>Install Sensor box</b> (or Hub, or Sculpture). A bar fills in about a minute.</li>
-  <li>Unplug it, label it, and do the next board.</li>
+  <li>Click <b>Disconnect</b> (next to Connect a board…), unplug it, label it, and do the next board.</li>
 </ol>
 <figure><img src="img/boards_new.png" alt="The Boards panel for a board without firmware: three install buttons, Sensor box, Hub, Sculpture." style="max-width:75%"></figure>
 <p class="see">after installing: <i>Sensor box · firmware 0.2.0 · …</i> (or Hub, Sculpture).</p>
-<div class="warn"><b>No port in Chrome's list?</b> Try another cable (many USB cables only charge). <b>“No answer from the board”?</b> Hold the board's <b>BOOT</b> button, click Install again, let go when the bar starts. <b>“The app is holding the hub's USB port”?</b> Top bar <b>Connect → Disconnect the hub</b> first.</div>
+<div class="warn"><b>No port in Chrome's list?</b> Try another cable (many USB cables only charge). <b>“No answer from the board”?</b> Hold the board's <b>BOOT</b> button, click Install again, let go when the bar starts. <b>“The app is holding the hub's USB port”?</b> Click <b>hub</b> in the top bar → <b>Disconnect</b> first.</div>
 
 <!-- ================================================================== D -->
 <h2>D · Wire the sensor box</h2>
@@ -189,7 +198,7 @@
   <li>Power the <b>sensor box</b> (USB charger) and the <b>sculpture</b> (ESP32 by USB charger, motors on 12 V).</li>
   <li>Plug the <b>hub</b> into the Mac.</li>
   <li>Double-click <b>Weathering live sound.command</b> (or <b>Weathering.command</b> without the panels' sound).</li>
-  <li>Top bar: three green dots — <b>Hub connected</b>, <b>sensor</b>, <b>sculpture</b>. If the hub isn't found: <b>Connect</b> → its port. The sensor dot turns green with its first reading (within 5 minutes; a few seconds after it powers up).</li>
+  <li>Top bar: three green dots — <b>hub</b>, <b>sensor</b>, <b>sculpture</b>. If the hub isn't found: click <b>hub</b> → its port. The sensor dot turns green with its first reading (within 5 minutes; a few seconds after it powers up).</li>
   <li><b>⚙ → Start a new show…</b> → a name (e.g. <i>Athens 2026</i>). Everything from setting up stays in the old show; the new one starts closed: the sculpture winds all strings in now.</li>
   <li>In ⚙ check: <b>Runs at</b> <code>06:00, 18:00</code> · <b>Show length</b> (days: it is fully open around the last day) · <b>Glide</b> (how slowly it moves) · <b>Sound</b>: <i>panels + CoFlo only</i> (default) or <i>with Florian's voices</i> (F5) · <b>Moves</b>: <i>at the runs</i> (default) or <i>live</i> (it also follows every reading in between). <b>Save</b>.</li>
   <li>Optional check: <b>Run now</b> reads the data at once (on a new show: still closed, there isn't enough data yet).</li>
@@ -198,7 +207,7 @@
 <p>Closing the page changes nothing: readings keep being saved. To look again, open <code>http://127.0.0.1:8770</code>. <b>Quit</b> (top right) stops everything.</p>
 
 <!-- ================================================================== H -->
-<h2>H · Leave it running for weeks</h2>
+<h2>H · Leave it running for several weeks</h2>
 <ul class="check">
   <li>System Settings → <b>Energy</b> (or Battery → Options): prevent sleep when the display is off; <b>Start up automatically after a power failure</b>.</li>
   <li>System Settings → General → <b>Login Items</b> → <b>+</b> → <code>Weathering live sound.command</code>, so it starts again after a power cut.</li>
@@ -221,7 +230,79 @@
   <tr><td><i>sound starting…</i> for more than a minute</td><td>Quit, start again. Still? Send Miguel <code>~/.weathering/sound.log</code>.</td></tr>
   <tr><td>Sound too loud / howling</td><td>Amplifier down; close the Terminal window to stop all sound at once.</td></tr>
   <tr><td>“cannot be opened” for a .command</td><td>Right-click → Open → Open (B2).</td></tr>
+  <tr><td>Testing the hub and the sculpture without the sensor box</td><td>Click <b>sensor</b> in the top bar → <b>Demo</b> (J2).</td></tr>
+  <tr><td>A dot goes red after a while</td><td>The hub stopped hearing that board for 30 s (<i>LOST</i> in the terminal, J5): power, distance to the hub, same group (Boards).</td></tr>
+  <tr><td>A board doesn't seem to answer</td><td><b>&gt;_</b> (next to ⚙): see what each board sends and receives (J5).</td></tr>
 </table>
 <p style="margin-top:14px" class="sub">More detail: <code>README.md</code> (how it works), <code>docs/HARDWARE.md</code> (parts, wiring, USB commands), <code>docs/PROTOCOL.md</code> (the boards' language). Questions: Miguel.</p>
+
+<!-- ================================================================== J -->
+<h2 class="page-break">J · Testing and teaching</h2>
+<p>Tools in the Live view for trying things out, with or without the sensor box. The demo sensor keeps its readings in a separate show (<i>test</i>), so nothing here ends up in the exhibition's show.</p>
+
+<h3>J1 · The top bar</h3>
+<p>Three dots, each one clickable. Green: connected and heard.</p>
+<ul>
+  <li><b>hub</b>: click to connect it. The app on the computer connects straight away when one ESP32 is plugged in; otherwise it lists the ports. Online, Chrome asks for the port. When connected, click it to <b>Disconnect</b> (to set the hub up in Boards, or switch boards).</li>
+  <li><b>sensor</b> / <b>demo ×720</b>: click to choose <b>Sensor box</b> or <b>Demo</b> (readings from a pretend room).</li>
+  <li><b>sculpture</b>: it has no connection of its own: it is reached by radio through the hub. Click it to see whether it is calibrated, which motors answer and where the strings are, and for <b>Test strings</b>, <b>Relax</b> (torque off) and <b>Calibrate…</b> (Boards).</li>
+</ul>
+
+<h3>J2 · Demo sensor: the hub and the sculpture without the sensor box</h3>
+<ol class="steps">
+  <li>Hub plugged in, sculpture powered, the app running (G1–G3).</li>
+  <li>Click <b>sensor</b> in the top bar → <b>Demo</b>. Readings come from a pretend room; the hub and the sculpture answer them as they would the real ones.</li>
+  <li>Bottom left: speed (<b>×1</b> real time, <b>×60</b>, <b>×720</b> twelve hours a minute, <b>×4320</b>) and <b>+1 day</b>. At ×720 a run comes every minute and the sculpture moves to its new shape.</li>
+  <li>Click <b>demo</b> in the top bar → <b>Sensor box</b> to go back to the sensor box and the show.</li>
+</ol>
+<p class="see"><b>● hub ● demo ×720 ● sculpture</b> in the top bar and the banner <i>Demo · real hub and sculpture</i>.</p>
+<div class="note">While the demo sensor is on, the sensor box's own readings are ignored (the terminal shows them crossed out). Without a hub the demo moves only the twin (the online page starts this way); connect the hub later and the demo keeps standing in for the sensor.</div>
+
+<h3>J3 · Test: move the strings by hand</h3>
+<ol class="steps">
+  <li>Under <b>Readings of the data</b>, click <b>Test</b> (next to MLP).</li>
+  <li>Four sliders, one per string: left = pulled in (closed), right = let out. The twin follows.</li>
+  <li>Tick <b>Move sculpture</b>: the sculpture follows the sliders too, gently (about three moves a second). <b>All closed</b> / <b>All open</b> set the four at once.</li>
+  <li><b>Done</b>: the sculpture goes back to the show's shape.</li>
+</ol>
+<div class="note">Try it on the twin first, with Move sculpture off. A run that comes due while you test doesn't move the sculpture.</div>
+
+<h3>J4 · Teach the MLP: pairs of data and shapes</h3>
+<ol class="steps">
+  <li>Click <b>Teach…</b>. Tick the features the MLP should use: <b>CO₂</b>, <b>temperature</b>, <b>humidity</b>, <b>change</b> (how much the room moves today), <b>unusual</b> (how unlike the other days today is). Each runs from 0, the lowest so far in the show, to 1, the highest. For example only CO₂ and change.</li>
+  <li>Make pairs: <b>Random 6</b> (six random pairs to start from), <b>+ this moment</b> (the data of the moment on the history slider), <b>+ pair</b> (a copy of the selected one). <b>×</b> removes a pair.</li>
+  <li>Click a pair to select it, then set its features and its shape (string 1–4) with the sliders. <b>Move sculpture</b> makes the sculpture take the shape.</li>
+  <li><b>Learn</b>. The MLP learns the pairs; the line below says how close it gets. <b>MLP's shape</b> sets the selected pair's shape to what the MLP gives for its features.</li>
+  <li>Slide the history to see the MLP's shapes for past moments, then click the <b>MLP</b> card to let it move the sculpture.</li>
+</ol>
+<p class="see"><i>6 pairs · learned · off by …%</i>. The pairs, the ticks and what was learned are kept with the show.</p>
+
+<h3>J5 · Terminal: what each board says</h3>
+<ol class="steps">
+  <li>Click <b>&gt;_</b> next to ⚙. A panel opens at the bottom with three columns: <b>Sensor box</b>, <b>Hub</b>, <b>Sculpture</b>. Drag its top bar to make it taller.</li>
+  <li><b>←</b> lines come from a board, <b>→</b> lines go to it: readings (<code>R …</code>), the sculpture's position (<code>BODY …</code>) and answers (<code>ACK body …</code>), the hub's answers (<code>OK …</code>).</li>
+  <li>Type a command for the hub and press Return, e.g. <code>NODES</code> (which boards it hears) or <code>READ</code> (a reading now). More in <code>docs/PROTOCOL.md</code>.</li>
+  <li><b>×</b> closes it.</li>
+</ol>
+
+<!-- ================================================================== Appendix -->
+<h2>Appendix · The code</h2>
+<p>Everything is in one public repository: <code>github.com/mCrozzoli/weathering</code>. The web app: <code>mcrozzoli.github.io/weathering</code>.</p>
+<table>
+  <tr><th>File</th><th>What it is</th></tr>
+  <tr><td><code>Weathering.command</code> · <code>Weathering demo.command</code> · <code>Weathering live sound.command</code></td><td>the double-click launchers</td></tr>
+  <tr><td><code>app/</code></td><td>the local app (Python): serves the page, talks to the hub, keeps the show</td></tr>
+  <tr><td><code>app/static/</code></td><td>the page (= the web app online): live view, setup, boards</td></tr>
+  <tr><td><code>app/static/js/pipeline.js</code></td><td>the twelve-hour reading of the data: SOM, PCA, k-means, IForest, openness</td></tr>
+  <tr><td><code>app/static/js/mlp.js</code></td><td>the taught mapping (MLP)</td></tr>
+  <tr><td><code>app/static/js/twin.js</code></td><td>the twin: Florian's jitterbug and uneven-pull solver</td></tr>
+  <tr><td><code>firmware/weathering_body/</code></td><td>the sculpture board: four Dynamixel motors, calibration, safety</td></tr>
+  <tr><td><code>firmware/weathering_sensor/</code></td><td>the sensor box: SCD30 (and optional light / sound level)</td></tr>
+  <tr><td><code>firmware/weathering_hub/</code></td><td>the hub: radio ⇄ USB</td></tr>
+  <tr><td><code>sc/weathering_sound.scd</code></td><td>the sound: four panels, touch, CoFlo; Florian's voices (optional)</td></tr>
+  <tr><td><code>docs/HARDWARE.md</code></td><td>parts, wiring, calibration, USB commands</td></tr>
+  <tr><td><code>docs/PROTOCOL.md</code></td><td>the language the boards and the app speak</td></tr>
+  <tr><td><code>CREDITS.md</code></td><td>who and what (people, methods, libraries, licences)</td></tr>
+</table>
 </body>
 </html>
