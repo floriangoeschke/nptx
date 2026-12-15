@@ -28,8 +28,13 @@ and the body waits for its motors to answer.
 | 1 | **audio interface, 4 in / 4 out** (+ a small 4-channel amp for the exciters if the interface can't drive them) | at one sample rate for in and out |
 | – | Dynamixel 3-pin cables (daisy chain), jumper wires, terminal block | |
 
-*GPIO 32 (TX) ──[1 kΩ]──┬── Dynamixel DATA
+\* The resistor goes from TX to the data line; RX goes straight onto the
+same line, so the resistor sits between TX and RX:
+
+```
+GPIO 32 (TX) ──[1 kΩ]──┬── Dynamixel DATA
 GPIO 33 (RX) ──────────┘
+```
 
 Optional, for more data later: a **BH1750** light sensor (I²C 0x23/0x5C)
 and an **analog mic module** (MAX4466/MAX9814) on the sensor box. They are
