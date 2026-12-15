@@ -136,13 +136,52 @@ dialog label { display: grid; grid-template-columns: 150px 1fr; align-items: cen
 }
 
 .algo.off { opacity: .5; }
-#teachSliders label { display: grid; grid-template-columns: 70px 1fr 36px; align-items: center; gap: 6px; height: 24px; }
-#teachSliders input { accent-color: var(--accent); min-width: 0; }
-#teachList .ex { display: flex; justify-content: space-between; align-items: center; }
-#teachList button { padding: 0 6px; }
 /* sculpture motors (Boards) */
 table.servos td.jog { white-space: nowrap; }
 table.servos td.jog button { min-width: 30px; padding: 4px 6px; margin-right: 2px; }
 #bodyCfg .steps input[type=number] { width: 4.5em; }
 #channelBoxes label { margin-right: 10px; white-space: nowrap; }
 @media (max-width: 560px) { table.servos { font-size: 12px; } table.servos td.jog button { min-width: 26px; padding: 3px 4px; } }
+
+/* -------------------------------------------------- sliders, test, teach */
+.sliders label { display: grid; grid-template-columns: 96px 1fr 36px; align-items: center; gap: 6px; height: 22px; }
+.sliders input { accent-color: var(--accent); min-width: 0; }
+.sliders input:disabled { opacity: .55; }
+.sliders .grp { font-size: 11px; color: var(--dim); margin: 6px 0 0; }
+aside h4 { font-size: 11px; font-weight: 600; color: var(--dim); margin: 10px 0 4px; }
+label.check { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
+.seg button { padding: 2px 8px; }
+.seg button.on { border-color: var(--accent); color: var(--bright); }
+
+/* ----------------------------------------------------------- terminal */
+#term { position: fixed; left: 0; right: 0; bottom: 0; height: var(--termH, 34vh); background: var(--panel);
+  border-top: 1px solid var(--line); display: flex; flex-direction: column; z-index: 5; }
+body.term-open main { height: calc(100% - 48px - var(--termH, 34vh)); }
+.termbar { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--line); cursor: ns-resize; }
+.termbar input { flex: 1; max-width: 360px; cursor: text; }
+.termbar button { cursor: pointer; }
+.termbar .dim { margin-right: auto; font-size: 11px; }
+.termcols { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; }
+.termcols > div { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.termcols > div:last-child { border-right: none; }
+.termcols h4 { margin: 0; padding: 4px 10px; font-size: 11px; color: var(--dim); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.termcols pre { flex: 1; margin: 0; padding: 4px 10px 8px; overflow: auto; font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+.termcols .out { color: var(--accent); }
+.termcols .ign { color: var(--dim); text-decoration: line-through; }
+.termcols .sim { color: var(--k1); }
+.termcols .t { color: var(--dim); }
+#pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; margin: 6px 0; }
+#pairs .pair { display: flex; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; align-items: center; justify-content: space-between; padding: 2px 2px 2px 8px; font-size: 11px; }
+#pairs .pair.on { border-color: var(--accent); color: var(--bright); }
+#pairs .pair button { padding: 0 5px; border: none; background: none; color: var(--dim); }
+.feats { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0 0 6px; font-size: 11px; }
+.feats label { display: flex; gap: 4px; align-items: center; }
+
+/* ----------------------------------------------------- top bar dots */
+.status .pill { background: none; border: 1px solid transparent; padding: 4px 8px; color: var(--dim); }
+.status .pill:hover { border-color: var(--line); color: var(--bright); }
+.pop { position: fixed; z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px;
+  display: grid; gap: 6px; min-width: 260px; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.pop button { text-align: left; padding: 8px 10px; line-height: 1.45; white-space: normal; }
+.pop small { display: block; color: var(--dim); }
+.pop p { margin: 2px 4px; line-height: 1.5; font-size: 12px; white-space: normal; }

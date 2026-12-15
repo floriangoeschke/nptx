@@ -3,7 +3,7 @@
 // shape made on the twin) are enough; it then gives a shape for every data
 // state, taught or not. Deterministic: same examples, same network.
 //
-//   inputs (16: the four readings) → 8 tanh units → 4 sigmoid outputs (strings)
+//   inputs (5 features of today, pipeline.js FEATURES) → 8 tanh units → 4 sigmoid outputs (strings)
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -77,11 +77,16 @@ export class MLP {
 
 // Train on a show's examples ({input, output}); null when there are too few.
 export const MIN_EXAMPLES = 2;
-export function trainTaught(examples) {
-  // shapes taught before the four-string sculpture (6 servos) don't fit: skip them
-  examples = (examples || []).filter((e) => e?.output?.length === 4 && e?.input?.length === 16);
-  if (examples.length < MIN_EXAMPLES) return null;
-  const net = new MLP(examples[0].input.length);
-  const err = net.train(examples);
-  return { net, err };
+export const N_FEATURES = 5;
+// use: the indices of the features to learn from (default: all). Pairs keep
+// every feature; the network sees only these. predict() takes all five.
+export function trainTaught(examples, use = null) {
+  // pairs from older versions (6 servos; 16 inputs) don't fit: skip them
+  examples = (examples || []).filter((e) => e?.output?.length === 4 && e?.input?.length === N_FEATURES);
+  use = (use && use.length ? use : [...Array(N_FEATURES).keys()]).filter((i) => i >= 0 && i < N_FEATURES);
+  if (examples.length < MIN_EXAMPLES || !use.length) return null;
+  const pick = (x) => use.map((i) => x[i]);
+  const net = new MLP(use.length);
+  const err = net.train(examples.map((e) => ({ input: pick(e.input), output: e.output })));
+  return { net, err, use, predict: (x) => net.predict(pick(x)) };
 }

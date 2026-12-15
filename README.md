@@ -67,33 +67,56 @@ sculpture at 12 hours a minute.
   isolation forest's verdict on how easily today's hours are set apart from
   all the others — the unusual combinations no single sensor shows). The
   highlighted one moves the sculpture; click another to switch.
-- **MLP**: your own mapping. Click **Teach…**, pick a moment on the
-  history slider, shape the twin with the four sliders (one per string) (*Try on sculpture*
-  shows it on the real body), then **Teach this moment**. After two or more
-  moments a small network learns from them and gives a shape for every
-  moment — slide through the history to preview it before clicking the
-  *MLP* card to let it move the sculpture. Taught shapes are kept with
-  the show; × forgets one.
+- **MLP**: your own mapping, from five plain features of today (CO₂,
+  temperature, humidity, change, unusual; each 0 = the lowest so far in the
+  show, 1 = the highest; tick only the ones to use, e.g. CO₂ and change) to
+  a shape. Click **Teach…** and make pairs of
+  features and a shape: **Random 6** to start from, **+ this moment** (the
+  moment on the history slider), **+ pair**. Pick a pair to fine-tune its
+  features and its shape with the sliders (*Move sculpture* makes the real
+  body follow), × removes one, then **Learn**. A small network learns the
+  pairs and gives a shape for every moment; slide through the history to
+  preview it before clicking the *MLP* card to let it move the sculpture.
+  The pairs are kept with the show.
+- **Test**: four sliders that move the strings by hand, on the twin and,
+  with *Move sculpture*, on the sculpture. *Done* puts the show's shape back.
+- **Terminal** (`>_` next to ⚙): what each board sends and receives
+  through the hub, in three columns (sensor box · hub · sculpture), and a
+  line to send commands to the hub.
+- **Top bar: ● hub ● sensor/demo ● sculpture**, each one clickable. *hub*
+  connects (straight away when one ESP32 is plugged in; online, Chrome asks
+  for the port) or disconnects. *sensor* chooses **Sensor box** or **Demo**:
+  readings from the demo's pretend room at any speed (×1 to ×4320, +1 day).
+  Without a hub only the twin moves; with a hub the real hub and sculpture
+  follow, the readings go to a separate show called *test*, and the sensor
+  box's own readings are ignored meanwhile. *sculpture* has no connection of
+  its own (it is reached by radio through the hub): it shows calibration,
+  motors and position, with Test strings, Relax and Calibrate…. A board
+  counts as heard until the hub reports it LOST (30 s without its hello).
 - **Openness**: how far the sculpture may open — mostly how long the show
   has lived, partly how much the room has moved. Closed at the start.
-- **History**: slide back through every run; *Show on sculpture* makes the
-  body take that day's shape again.
+- **History**: slide back through every run, through whichever reading is
+  selected (click another card to see the same past through it; MLP uses the
+  latest learned pairs). *Show on sculpture* makes the body take that shape.
 
 ## Sound
 
 The sculpture is **silent until someone touches it**. Each of the four
 pulled triangles is a panel with a piezo and an exciter, its own feedback
-loop. A knock on a panel opens a window in which that panel's feedback rings — through Florian's
-POLYHARPYE resonators, held in check by **CoFlo** (complexity-controlled
-feedback gain: when the loop locks onto one tone, the gain comes down) —
-then dies away. The data never plays notes: each 12-hour run sends a
-*context*, and that shapes how the feedback may behave:
+loop. A knock on a panel opens a window in which that panel's own feedback
+rings, held in check by **CoFlo** (complexity-controlled feedback gain:
+when the loop locks onto one tone, the gain comes down), then dies away.
+That is the default: the panels and CoFlo only. ⚙ → *Sound: with
+Florian's voices* adds three resonator voices (bar, skin, wire) to the
+loop, inspired by Alberto de Campo's *Polyharpye*. The data never plays
+notes: each 12-hour run sends a *context*, and that shapes how the
+feedback may behave:
 
 | From the run | Shapes |
 |---|---|
 | openness | loop gain and how long a touch rings: closed at first, it barely answers |
-| the kind of hour now | which resonator leads (quiet → rings, in between → tabla, busy → comb) and its bands |
-| today's mix of kinds | the mix of the three resonators |
+| the kind of hour now | with the voices: which one leads (quiet → bar, in between → skin, busy → wire) and their roots |
+| today's mix of kinds | with the voices: their mix |
 | novelty | CoFlo's threshold and a frequency shift: unusual days don't settle into one tone |
 | the pulls | the virtual panels' modes (on the real sculpture the strings' tension re-tunes the panels) |
 

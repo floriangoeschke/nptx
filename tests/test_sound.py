@@ -45,14 +45,15 @@ def _rms_windows(path: Path, win_s: float = 0.25):
 
 
 @pytest.mark.skipif(find_sclang() is None, reason="SuperCollider not installed")
-def test_silent_until_touched_then_rings_and_dies(tmp_path):
+@pytest.mark.parametrize("voices", [0.0, 1.0], ids=["coflo-only", "florian-voices"])
+def test_silent_until_touched_then_rings_and_dies(tmp_path, voices):
     rec = tmp_path / "out.wav"
     sound = Sound(tmp_path, mode="virtual",
                   extra_env={"WX_MASTER": "0", "WX_AUTOTOUCH": "0", "WX_RECORD": str(rec)})
     assert sound.start()
     try:
         assert sound.ready.wait(60), (tmp_path / "sound.log").read_text()[-2000:]
-        sound.send("/wx/context", "openness", 0.7, "kind", 2.0, "quiet", 0.2,
+        sound.send("/wx/context", "voices", voices, "openness", 0.7, "kind", 2.0, "quiet", 0.2,
                    "between", 0.3, "busy", 0.5, "novelty", 0.2)
         time.sleep(3.0)                               # nobody touches: silence
         sound.send("/wx/touch", 0.0)

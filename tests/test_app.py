@@ -195,6 +195,15 @@ def test_runs_and_pose_reach_the_sound(tmp_path):
         assert addr == "/wx/context"
         d = dict(zip(args[0::2], args[1::2]))
         assert d["kind"] == 2.0 and d["openness"] == 0.4
+        assert d["voices"] == 0.0                    # default: panels + CoFlo only
+        # switching Florian's voices on in settings reaches SuperCollider at once
+        _post(base + "/api/settings", {"voices": "florian"})
+        addr, args = snd.sent[-1]
+        d = dict(zip(args[0::2], args[1::2]))
+        assert addr == "/wx/context" and d["voices"] == 1.0 and d["kind"] == 2.0
+        assert app.show.meta()["voices"] == "florian"
+        _post(base + "/api/settings", {"voices": "bogus"})
+        assert app.show.meta()["voices"] == "florian"
         app._on_line("BODY 0.1 0.2 0.3 0.4 moving=1 homed=1 found=15")
         assert snd.sent[-1] == ("/wx/pose", (0.1, 0.2, 0.3, 0.4))
         assert _post(base + "/api/touch", {})["ok"] is True
@@ -226,3 +235,39 @@ def test_a_restart_reopens_the_show_last_used(tmp_path):
         os.utime(f, (1_000_000, 1_000_000))       # used long ago
     store.Show("zurich 2027", tmp_path)                 # just created
     assert store.list_shows(tmp_path)[0]["name"] == "zurich 2027"
+
+
+def test_pretend_sensor_and_terminal_lines(tmp_path):
+    """With the pretend sensor on, the hub's readings are shown but not kept;
+    the pretend ones are kept; every line sent to the hub is told to the page."""
+    app = App("test", tmp_path)
+    events = []
+    app.broadcast = events.append
+    app._on_line("R 1790000000 1 co2=500 t=21 rh=40")
+    assert app.show.count() == 1
+    app.sim = True
+    app._on_line("R 1790000300 2 co2=900 t=21 rh=40")
+    assert app.show.count() == 1 and events[-1].get("ignored") is True
+    assert app.sim_readings(["R 1790000600 0 co2=420 t=20 rh=45 sim=co2,t,rh", "nonsense"]) == 1
+    assert app.show.count() == 2 and events[-1].get("sim") is True
+    app._on_sent("POSE 1 1 1 1 1 60")
+    assert events[-1] == {"type": "sent", "line": "POSE 1 1 1 1 1 60"}
+
+
+def test_learned_pairs_are_kept(tmp_path):
+    s = store.Show("x", tmp_path)
+    pair = {"input": [0.5] * 5, "output": [0.1, 0.2, 0.3, 0.4], "random": True}
+    s.update_meta({"examples": [pair, pair], "learned": [pair]})
+    m = store.Show("x", tmp_path).meta()
+    assert len(m["examples"]) == 2 and m["learned"] == [pair]
+
+
+def test_the_launcher_never_opens_the_test_show(tmp_path, monkeypatch):
+    from app import __main__ as main
+    monkeypatch.setattr(store, "ROOT", tmp_path)
+    store.Show("test", tmp_path).add_reading(protocol.parse_reading("R 100 1 co2=500"))
+    picked = {}
+    monkeypatch.setattr(main, "App", lambda name: picked.setdefault("name", name) and (_ for _ in ()).throw(SystemExit))
+    with pytest.raises(SystemExit):
+        main.main(["--no-browser", "--no-sound"])
+    assert picked["name"] == "show"

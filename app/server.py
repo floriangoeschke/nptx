@@ -17,6 +17,8 @@ each run back.
     POST /api/run {run}        store a run
     POST /api/settings {...}   run times, driving algorithm, show length
     POST /api/touch            knock on the (virtual) sculpture
+    POST /api/sim {on}         pretend sensor: ignore the hub's readings
+    POST /api/sim/readings {lines}   readings from the page's pretend sensor
     POST /api/quit
 
 Sound: if a `Sound` (app/sound.py) is attached, each run's context and the
@@ -46,7 +48,8 @@ class App:
         self.show = store.Show(show_name, self.root)
         self.clients: list[queue.Queue] = []
         self.clients_lock = threading.Lock()
-        self.link = SerialLink(self._on_line, self._on_status)
+        self.link = SerialLink(self._on_line, self._on_status, self._on_sent)
+        self.sim = False                         # pretend sensor: the hub's own readings are ignored
         self.last_lines: list[str] = []          # recent hub lines, for a page that opens late
         self.quit = threading.Event()
         self.sound = None
@@ -63,12 +66,15 @@ class App:
         threading.Thread(target=self._sound_loop, daemon=True, name="sound-resend").start()
 
     def send_context(self) -> None:
-        if self.sound is None or not self.context:
+        """The last run's context, plus the show's sound setting (voices
+        on/off), which also goes out before the first run."""
+        if self.sound is None:
             return
-        args = []
+        args = ["voices", 1.0 if self.show.meta().get("voices") == "florian" else 0.0]
         for k in ("openness", "kind", "quiet", "between", "busy", "novelty"):
             try:
-                args += [k, float(self.context.get(k, 0) or 0)]
+                if self.context:
+                    args += [k, float(self.context.get(k, 0) or 0)]
             except (TypeError, ValueError):
                 pass
         self.sound.send("/wx/context", *args)
@@ -94,6 +100,9 @@ class App:
     # ----------------------------------------------------------- the hub
     def _on_line(self, line: str) -> None:
         r = protocol.parse_reading(line)
+        if r is not None and self.sim:             # the pretend sensor stands in for the real one
+            self.broadcast({"type": "line", "line": line, "ignored": True})
+            return
         if r is not None:
             self.show.add_reading(r)               # on disk before anyone sees it
         elif line.startswith("BODY "):
@@ -104,6 +113,21 @@ class App:
                 pass
         self.last_lines = (self.last_lines + [line])[-200:]
         self.broadcast({"type": "line", "line": line})
+
+    def _on_sent(self, line: str) -> None:
+        self.broadcast({"type": "sent", "line": line})
+
+    def sim_readings(self, lines: list) -> int:
+        """Readings from the page's pretend sensor: kept like the hub's."""
+        n = 0
+        for line in lines:
+            r = protocol.parse_reading(str(line))
+            if r is None:
+                continue
+            self.show.add_reading(r)
+            self.broadcast({"type": "line", "line": str(line).strip(), "sim": True})
+            n += 1
+        return n
 
     def _on_status(self, status: dict) -> None:
         self.broadcast({"type": "status", **status})
@@ -125,6 +149,7 @@ class App:
             "show": self.show.meta() | {"readings": self.show.count(), "dir": str(self.show.dir)},
             "ports": ports(),
             "sound": self.sound.state if self.sound else "off",
+            "sim": self.sim,
         }
 
     def open_show(self, name: str) -> None:
@@ -253,7 +278,18 @@ def make_handler(app: App):
                     app.sound.send("/wx/touch")
                 return self._json({"ok": ok})
             if path == "/api/settings":
-                return self._json(app.show.update_meta(b))
+                meta = app.show.update_meta(b)
+                if "voices" in b:
+                    app.send_context()            # switch the sound now, not at the next run
+                return self._json(meta)
+            if path == "/api/sim":
+                app.sim = bool(b.get("on"))
+                return self._json({"ok": True, "sim": app.sim})
+            if path == "/api/sim/readings":
+                lines = b.get("lines")
+                if not isinstance(lines, list) or len(lines) > 5000:
+                    return self._json({"error": "bad lines"}, 400)
+                return self._json({"ok": True, "n": app.sim_readings(lines)})
             if path == "/api/quit":
                 self._json({"ok": True})
                 app.quit.set()

@@ -2,9 +2,8 @@
 
 ## People
 
-- **Florian Goeschke** — sculpture (NPTX), concept, the POLYHARPYE
-  resonators; the jitterbug geometry and uneven-pull solver the twin here
-  uses (his "Possibility Space" page), and the Dynamixel wiring and packet
+- **Florian Goeschke** — sculpture (NPTX), concept; the jitterbug
+  geometry and uneven-pull solver the twin here uses (his "Possibility Space" page), and the Dynamixel wiring and packet
   code the sculpture's firmware is built on (his TTGO tests).
 - **Miguel Angel Crozzoli** — data, algorithms, software, firmware design.
 - Built with **Claude** (Anthropic) as a co-designing agent.
@@ -37,8 +36,13 @@
   Overholt, Alice Eldridge, *Shaping the behaviour of feedback instruments
   with complexity-controlled gain dynamics*, NIME 2020. Complexity measured
   with random projection (Chris Kiefer, SMC 2023).
-- The resonators in `sc/weathering_sound.scd` are Florian's POLYHARPYE
-  voices (ringPaz, tabloid, sitar), fed by the panels' own mics.
+- The optional resonator voices in `sc/weathering_sound.scd` (bar, skin,
+  wire; off by default) are by Florian Goeschke, written with Claude from
+  textbook modal physics (free-free bar modes, circular-membrane Bessel
+  zeros, detuned delay-line strings). Inspired by **Polyharpye** — Alberto
+  de Campo, *Polyharpye Reclaimed*, xCoAx 2020
+  (<https://2020.xcoax.org/adc/>): playing sound sources through a network
+  of resonators. No Polyharpye code is used.
 - The app's shape (browser over Web Serial, firmware installed from the
   page, ESP-NOW boards that find each other) follows Miguel's
   [calum-organ](https://github.com/mCrozzoli/calum-organ).
@@ -59,8 +63,8 @@ no extra Arduino libraries.
 
 ## Hardware
 
-Sensirion SCD41, ROHM BH1750, MAX4466/MAX9814 microphone modules, ESP32
-(Espressif) — see [docs/HARDWARE.md](docs/HARDWARE.md).
+Sensirion SCD30 (or SCD41), ROBOTIS Dynamixel XL430-W250, ESP32
+(Espressif); optional ROHM BH1750 and MAX4466/MAX9814 microphone modules — see [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## Licence
 
