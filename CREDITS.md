@@ -6,6 +6,7 @@
   geometry and uneven-pull solver and the Dynamixel wiring and packet
   code the sculpture's firmware is built on.
 - **Miguel Angel Crozzoli** — data, algorithms, software, firmware design.
+- **Halldór Úlfarsson** — design supervisor.
 - Built with **Claude** (Anthropic) as a co-designing agent.
 
 
