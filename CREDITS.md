@@ -3,8 +3,8 @@
 ## People
 
 - **Florian Goeschke** — sculpture (NPTX), concept; the jitterbug
-  geometry and uneven-pull solver the twin here uses (his "Possibility Space" page), and the Dynamixel wiring and packet
-  code the sculpture's firmware is built on (his TTGO tests).
+  geometry and uneven-pull solver and the Dynamixel wiring and packet
+  code the sculpture's firmware is built on.
 - **Miguel Angel Crozzoli** — data, algorithms, software, firmware design.
 - Built with **Claude** (Anthropic) as a co-designing agent.
 
