@@ -2,8 +2,8 @@
 
 Weathering combines Dark Sonification[^1] with a kinetic sculpture (NPTX) as a 3-D auditory display.
 
-By **Florian Goeschke** (sculpture) and **Miguel Angel Crozzoli** (data,
-software). Open it online: **<https://mcrozzoli.github.io/weathering/>**
+By **Florian Goeschke** (sculpture, feedback architecture, motors) and **Miguel Angel Crozzoli** (data,
+dark sonification software). Open it online: **<https://mcrozzoli.github.io/weathering/>**
 (the demo runs with no hardware; Chrome or Edge to connect boards).
 
 ```
