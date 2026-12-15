@@ -22,13 +22,14 @@ and the body waits for its motors to answer.
 | 1 | **Sensirion SCD30** (CO₂ + temperature + humidity) | I²C 0x61. The sculpture's kit. An **SCD41** (0x62) also works instead |
 | 4 | **Dynamixel XL430-W250-T** | TTL (3-pin), Protocol 2.0. They ship as **ID 1, 57600 baud**: each needs its own ID (Boards does it) |
 | 1 | **12 V supply** for the motors, ≥ 3 A (4 × XL430 at stall ≈ 4 × 1.4 A; they rarely all pull at once) | with a barrel or screw terminal. Never through the ESP32 |
-| 1 | 1 kΩ resistor | between the ESP32's TX and the Dynamixel data line |
-GPIO 32 (TX) ──[1 kΩ]──┬── Dynamixel DATA
-GPIO 33 (RX) ──────────┘
+| 1 | 1 kΩ resistor | between the ESP32's TX and the Dynamixel data line* |
 | 4 | spools + string | Florian's grooved spools on the motor shafts |
 | 4 + 4 | **piezo discs** (one per pulled triangle) and **exciters** (one per triangle) | for the sound |
 | 1 | **audio interface, 4 in / 4 out** (+ a small 4-channel amp for the exciters if the interface can't drive them) | at one sample rate for in and out |
 | – | Dynamixel 3-pin cables (daisy chain), jumper wires, terminal block | |
+
+*GPIO 32 (TX) ──[1 kΩ]──┬── Dynamixel DATA
+GPIO 33 (RX) ──────────┘
 
 Optional, for more data later: a **BH1750** light sensor (I²C 0x23/0x5C)
 and an **analog mic module** (MAX4466/MAX9814) on the sensor box. They are
