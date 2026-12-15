@@ -46,7 +46,7 @@ sculpture at 12 hours a minute.
 
 ## What you see
 
-- **The twin**: the sculpture as it is now — Florian's NPTX: eight rigid
+- **The twin** of the NPTX sculpture: eight rigid
   triangles, four of them pulled by strings from the motors at the centre
   (M1 red, M2 orange, M3 green, M4 blue). Equal pulls follow the ideal
   jitterbug (cuboctahedron → icosahedron → octahedron); uneven pulls bend
