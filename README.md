@@ -22,7 +22,7 @@ software). Open it online: **<https://mcrozzoli.github.io/weathering/>**
 **Step by step, from nothing to a running installation:**
 [docs/GUIDE.pdf](docs/GUIDE.pdf).
 
-## Start (Florian)
+## Start
 
 1. **Install the boards once.** Open the app, go to **Boards**, plug each
    ESP32 in by USB, click **Connect a board…** and install its part:
