@@ -196,7 +196,7 @@ def test_runs_and_pose_reach_the_sound(tmp_path):
         d = dict(zip(args[0::2], args[1::2]))
         assert d["kind"] == 2.0 and d["openness"] == 0.4
         assert d["voices"] == 0.0                    # default: panels + CoFlo only
-        # switching Florian's voices on in settings reaches SuperCollider at once
+        # switching the resonators on in settings reaches SuperCollider at once
         _post(base + "/api/settings", {"voices": "florian"})
         addr, args = snd.sent[-1]
         d = dict(zip(args[0::2], args[1::2]))

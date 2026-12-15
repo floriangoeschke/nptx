@@ -105,7 +105,7 @@ loop. A knock on a panel opens a window in which that panel's own feedback
 rings, held in check by **CoFlo** (complexity-controlled feedback gain:
 when the loop locks onto one tone, the gain comes down), then dies away.
 That is the default: the panels and CoFlo only. ⚙ → *Sound: with
-the resonator voices* adds three resonator voices (bar, skin, wire) to the
+the resonators* adds three resonator voices (bar, skin, wire) to the
 loop, inspired by Alberto de Campo's *Polyharpye* ([*Polyharpye Reclaimed*, xCoAx 2020](https://2020.xcoax.org/adc/)). The data never plays
 notes: each 12-hour run sends a *context*, and that shapes how the
 feedback may behave:

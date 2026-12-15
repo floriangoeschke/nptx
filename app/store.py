@@ -28,7 +28,7 @@ DEFAULT_SETTINGS = {
     "show_days": 14,
     "glide_s": 60,
     "moves": "runs",          # "runs": the body moves at the runs; "live": also with each reading
-    "voices": "none",         # sound: "none" = panel + CoFlo only; "florian" = Florian's three voices
+    "voices": "none",         # sound: "none" = panel + CoFlo only; "florian" = with the resonators (three resonator voices)
 }
 
 

@@ -6,7 +6,7 @@
 //  by CoFlo, then dies away.
 //
 //  Voices (a show setting, ⚙ → Sound): by default the loop is the panel and
-//  CoFlo only. "Florian's voices" adds three resonator voices (bar, skin,
+//  CoFlo only. "with the resonators" adds three resonator voices (bar, skin,
 //  wire, by Florian Goeschke) that colour the feedback.
 //
 //  Four panels (NPTX: the four triangles the strings pull), each with a
