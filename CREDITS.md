@@ -68,5 +68,5 @@ Sensirion SCD30 (or SCD41), ROBOTIS Dynamixel XL430-W250, ESP32
 
 ## Licence
 
-☐ To be decided with Florian. Until then all rights are reserved, except
+☐ all rights are reserved, except
 the third-party parts above under their own licences.
