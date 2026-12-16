@@ -69,7 +69,8 @@ Nothing to wire: just a USB cable to the show computer.
 
 ### Body board (the motors)
 
-UART (half duplex, one data wire):
+TTL serial (UART, 57600 baud 8N1), half duplex on one data wire: the ESP32
+and the motors take turns; the 1 kΩ stands in for a direction pin or buffer chip.
 
 | From | To | Notes |
 |---|---|---|
