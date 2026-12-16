@@ -23,9 +23,7 @@ Feedback works on several layers:
 - **Electroacoustic**: piezos and exciters on the panels form feedback
   loops. Touching or pressing a panel dampens it and pushes the feedback
   to other frequencies.
-- **Digital**: DSP resonators in SuperCollider, inspired by Alberto de
-  Campo's *Polyharpye* ([xCoAx 2020](https://2020.xcoax.org/adc/)),
-  colour the loops; CoFlo[^2] holds them back when they lock onto one
+- **Digital**: DSP resonators in SuperCollider colour the loops; CoFlo[^2] holds them back when they lock onto one
   tone, following their complexity (Random Projection Complexity[^3]).
 - **Kinetic**: four motors pull the structure tight or let it loose.
 
