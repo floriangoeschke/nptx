@@ -6,14 +6,14 @@
 //  by CoFlo, then dies away.
 //
 //  Voices (a show setting, ⚙ → Sound): by default the loop is the panel and
-//  CoFlo only. "with the resonators" adds three resonator voices (bar, skin,
-//  wire, by Florian Goeschke) that colour the feedback.
+//  CoFlo only. "with the resonators" adds four resonator voices (bar, skin,
+//  wire, tube, by Florian Goeschke) that colour the feedback.
 //
 //  Four panels (NPTX: the four triangles the strings pull), each with a
 //  piezo (in) and an exciter (out), each its own loop:
 //
 //    piezo k (or virtual panel k) ─▶ touch gate ─▶ CoFlo gain
-//      ─▶ [voices: bar / skin / wire + dry] ─▶ frequency shift ─▶ safety ─▶ exciter k
+//      ─▶ [voices: bar / skin / wire / tube + dry] ─▶ frequency shift ─▶ safety ─▶ exciter k
 //      ▲                                                                 │
 //      └──────────────── through the panel (and a little through the air) ◀┘
 //
@@ -28,7 +28,8 @@
 //                 skin, busy → wire) and the set of roots
 //    today      → with voices: their mix
 //    novelty    → CoFlo threshold and frequency shift: on unusual days the
-//                 feedback is not allowed to settle into one tone
+//                 feedback is not allowed to settle into one tone; with
+//                 voices, how much of the tube is heard
 //    pulls (4)  → the virtual panels' modes (on the real sculpture the
 //                 strings' tension itself re-tunes the panels)
 //
@@ -40,6 +41,7 @@
 //    bar   free-free bar, modes 1 : 2.756 : 5.404 : 8.933
 //    skin  ideal circular membrane, modes = Bessel zeros j(m,n) / j(0,1)
 //    wire  two delay-line strings a few cents apart, beating against each other
+//    tube  pipe closed at one end, odd harmonics only, modes 1 : 3 : 5 : 7 : 9
 //
 //  CoFlo: complexity-controlled feedback gain — Kiefer, Overholt & Eldridge,
 //  "Shaping the behaviour of feedback instruments with complexity-controlled
@@ -48,7 +50,7 @@
 //  spectral flatness stands in for complexity, and the console says so.
 //
 //  Modes (environment variables, set by the app):
-//    WX_VOICES    none (default: panel + CoFlo only) | florian (the three
+//    WX_VOICES    none (default: panel + CoFlo only) | florian (the four
 //                 voices); the app also switches it live with /wx/context voices 0|1
 //    WX_MODE      virtual (default: no sound card, four simulated panels,
 //                 heard as a stereo mix) | live (piezos in, exciters out)
@@ -124,17 +126,19 @@ s.waitForBoot {
         fbGain = 0.6, makeupDb = 18, hpf = 90, lpf = 6000,
         amount = 1.5, thresh = 60, attack = 0.02, release = 0.5, shift = 0,
         ring = 6, touchThresh = 0.01, touchRatio = 4,
-        wBar = 0.4, wSkin = 0.3, wWire = 0.3, dry = 0.35, root = 220,
-        barDecay = 1.4, skinDecay = 1.0, wireDecay = 1.6, wireDrive = 0.5, wireTone = 5,
+        wBar = 0.4, wSkin = 0.3, wWire = 0.3, wTube = 0, dry = 0.35, root = 220,
+        barDecay = 1.4, skinDecay = 1.0, wireDecay = 1.6, wireDrive = 0.5, wireTone = 5, tubeDecay = 1.2,
         bloomRate = 0.4, bloomDepth = 0.45,
         ceiling = 0.5, holdLevel = 0.15, gate = 1|
 
         var mic, det, fast, slow, trig, window, prev, comx, simple, cofloEnv, gain;
-        var bloom, bar, skin, wire, sig, auto, outSig;
+        var bloom, bar, skin, wire, tube, sig, auto, outSig;
         var barRatios  = [1, 2.756, 5.404, 8.933];                  // free-free bar
         var barAmps    = [1, 0.7, 0.45, 0.3];
         var skinRatios = [1, 1.593, 2.136, 2.296, 2.653, 2.917];    // circular membrane
         var skinAmps   = [1, 0.8, 0.6, 0.5, 0.4, 0.3];
+        var tubeRatios = [1, 3, 5, 7, 9];                          // closed pipe
+        var tubeAmps   = [1, 0.5, 0.33, 0.25, 0.2];
 
         mic = LPF.ar(HPF.ar(In.ar(in, 1), hpf), lpf) * makeupDb.dbamp;
 
@@ -155,7 +159,7 @@ s.waitForBoot {
 
         // CoFlo: low complexity (a howl ≈ a sine) → gain down
         comx = if (~hasCoflo) {
-            CccRPC.ar(mic, 10, 3, 0.5, 10, 900, 0.5, 2000)
+            \CccRPC.asClass.ar(mic, 10, 3, 0.5, 10, 900, 0.5, 2000)   // by name: the file must load without the plug-in
         } {
             // stand-in: spectral flatness, scaled to CccRPC's rough range
             K2A.ar(SpecFlatness.kr(FFT(LocalBuf(1024), mic)) * 2000)
@@ -164,7 +168,7 @@ s.waitForBoot {
         cofloEnv = Amplitude.ar(simple, attack, release) * amount;
         gain     = (1 - cofloEnv).clip(0, 1);
 
-        // three resonator voices, fed by the panel's own piezo (never by notes).
+        // four resonator voices, fed by the panel's own piezo (never by notes).
         // In bar and skin a mode's decay falls with its frequency, as damping
         // does in wood and metal: decay_k = voiceDecay * ratio_k ^ -exponent.
 
@@ -184,7 +188,12 @@ s.waitForBoot {
                          [1, 1.004].collect { |r| 1 / (root.max(25) * r) }, wireDecay.max(0.05)).sum;
         wire  = LPF.ar(wire, (root * wireTone).clip(100, 12000)).softclip * 0.5;
 
-        sig = (mic * dry) + (bar * wBar.lag(3)) + (skin * wSkin.lag(3)) + (wire * wWire.lag(3));
+        // tube: a pipe closed at one end — only odd harmonics, hollow and
+        // clarinet-like; its root an octave below the others
+        tube  = (Ringz.ar(LPF.ar(mic, 3000) * 0.03, (root * 0.5).max(30) * tubeRatios,
+                          tubeDecay.max(0.05) * tubeRatios.collect { |r| r ** -0.4 }, tubeAmps).sum * 0.5).tanh;
+
+        sig = (mic * dry) + (bar * wBar.lag(3)) + (skin * wSkin.lag(3)) + (wire * wWire.lag(3)) + (tube * wTube.lag(3));
         sig = FreqShift.ar(sig, shift.lag(2));
         sig = sig * gain * window * fbGain.lag(0.5) * EnvGen.kr(Env.asr(0.1, 1, 0.2), gate, doneAction: 2);
 
@@ -263,9 +272,11 @@ s.waitForBoot {
         if (c[\voices] >= 0.5) {
             lead = [0, 0, 0].put(k, 1);
             mix  = (lead * 0.5) + ([c[\quiet], c[\between], c[\busy]] * 0.5);
-            ~setLoops.(\dry, 0.35, \wBar, mix[0], \wSkin, mix[1], \wWire, mix[2]);
+            // the tube follows novelty: it comes in on unusual days
+            ~setLoops.(\dry, 0.35, \wBar, mix[0], \wSkin, mix[1], \wWire, mix[2],
+                \wTube, 0.6 * c[\novelty].clip(0, 1));
         } {
-            ~setLoops.(\dry, 1, \wBar, 0, \wSkin, 0, \wWire, 0);
+            ~setLoops.(\dry, 1, \wBar, 0, \wSkin, 0, \wWire, 0, \wTube, 0);
         };
         // novelty: a restless day doesn't let the feedback settle. CoFlo's
         // threshold sits just under ordinary panel ringing (complexity ~50
@@ -328,7 +339,7 @@ s.waitForBoot {
         var key = msg[1].asSymbol, val = msg[2].asFloat;
         if ([\fbGain, \makeupDb, \amount, \thresh, \attack, \release, \shift, \ring,
              \touchThresh, \touchRatio, \dry, \root, \ceiling, \holdLevel,
-             \barDecay, \skinDecay, \wireDecay, \wireDrive, \wireTone,
+             \barDecay, \skinDecay, \wireDecay, \wireDrive, \wireTone, \tubeDecay,
              \bloomRate, \bloomDepth].includes(key)) {
             ~setLoops.(key, val); "WX set % %".format(key, val).postln;
         } {

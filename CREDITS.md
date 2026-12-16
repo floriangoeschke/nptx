@@ -37,9 +37,9 @@
   with complexity-controlled gain dynamics*, NIME 2020. Complexity measured
   with random projection (Chris Kiefer, SMC 2023).
 - The optional resonator voices in `sc/weathering_sound.scd` (bar, skin,
-  wire; off by default), written with Claude from
+  wire, tube; off by default), written with Claude from
   textbook modal physics (free-free bar modes, circular-membrane Bessel
-  zeros, detuned delay-line strings). Inspired by **Polyharpye** — Alberto
+  zeros, detuned delay-line strings, closed-pipe odd harmonics). Inspired by **Polyharpye** — Alberto
   de Campo, *Polyharpye Reclaimed*, xCoAx 2020
   (<https://2020.xcoax.org/adc/>): playing sound sources through a network
   of resonators.
