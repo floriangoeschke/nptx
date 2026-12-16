@@ -5,7 +5,9 @@
 - **Florian Goeschke** — sculpture (NPTX), concept; the jitterbug
   geometry and uneven-pull solver and the Dynamixel wiring and packet
   code the sculpture's firmware is built on.
-- **Miguel Angel Crozzoli** — data, algorithms, software, firmware design.
+- **Miguel Angel Crozzoli** — the Weathering app this repository is forked
+  from ([mCrozzoli/weathering](https://github.com/mCrozzoli/weathering)):
+  data, algorithms, software, firmware design.
 - **Halldór Úlfarsson** — design supervisor.
 - Built with **Claude** (Anthropic) as a co-designing agent.
 
