@@ -41,6 +41,32 @@ in linguistics, the insertion of a vowel between two consonants.
 Parts, wiring and calibration: [docs/HARDWARE.md](docs/HARDWARE.md).
 Firmware: `firmware/`. Sound: `sc/`.
 
+## The Weathering app
+
+The sculpture is run by **Weathering**, an app by **Miguel Angel
+Crozzoli** ([mCrozzoli/weathering](https://github.com/mCrozzoli/weathering)),
+which this repository is forked from and adapts for NPTX. Crozzoli designed
+its data handling, algorithms, software and firmware. A sensor box measures
+the room (CO₂, temperature, humidity); the app collects the readings over
+the hub, turns them into poses, and the four motors wind the strings to
+them. Readings are kept in `~/.weathering/shows/`, one folder per show.
+
+- **Online:** <https://floriangoeschke.github.io/nptx/> (Chrome or Edge,
+  which can talk to the hub over USB)
+- **On the show computer:** double-click `Weathering.command`
+- **Without hardware:** `Weathering demo.command` simulates hub, sensor
+  and sculpture at 720× speed
+- Protocol between app and boards: [docs/PROTOCOL.md](docs/PROTOCOL.md)
+
+Full credits: [CREDITS.md](CREDITS.md).
+
+## Animations
+
+[Possibility Space 1](https://floriangoeschke.github.io/nptx/animations/possibility-space-1.html):
+an interactive study of the jitterbug inside closest sphere packing, driven
+by four motors on a central tetrahedron. More in
+[docs/animations](docs/animations/README.md).
+
 ## Notes
 
 [^1]: R. Buckminster Fuller, in collaboration with E. J. Applewhite, *Synergetics: Explorations in the Geometry of Thinking* (New York: Macmillan, 1975), sec. 460.00. Online edition: <https://rwgrayprojects.com/synergetics/s04/p6000.html>.
