@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possibility Space 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Same visual language as "Isotropic Vector Matrix": canvas + control rail, stacks on phones. */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --fg:#1c2023; --muted:#5f676c; --line:#d8dcda;
+  --sphere:#a3acb1; --core:#1c2023; --tri:#6b5bb5; --edge:#2b3134;
+  --tet:#c99a1a; --oct:#1f7a8c; --trail:#d4552f; --bug:#d4552f; --motor:#26292c; --metal:#aeb4b8;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121517; --panel:#1a1e21; --fg:#e8ebec; --muted:#9aa3a8; --line:#2c3236;
+    --sphere:#6f797f; --core:#eef1f2; --tri:#9d8ff0; --edge:#c9d0d3;
+    --tet:#e6bb3f; --oct:#3fb0c4; --trail:#ef7650; --bug:#ff7a55; --motor:#5a6268; --metal:#9aa1a6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121517; --panel:#1a1e21; --fg:#e8ebec; --muted:#9aa3a8; --line:#2c3236;
+  --sphere:#6f797f; --core:#eef1f2; --tri:#9d8ff0; --edge:#c9d0d3;
+  --tet:#e6bb3f; --oct:#3fb0c4; --trail:#ef7650; --bug:#ff7a55; --motor:#5a6268; --metal:#9aa1a6;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:15px; line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:20px;
+}
+.wrap{max-width:1180px; margin:0 auto; display:flex; flex-direction:column; gap:16px}
+header h1{font-size:1.45rem; font-weight:600; margin:0; letter-spacing:-0.01em; text-wrap:balance}
+header p{margin:4px 0 0; color:var(--muted); max-width:72ch}
+.main{display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:16px; align-items:start}
+.stage{position:relative; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; aspect-ratio:1/1; max-height:80vh; width:100%; min-width:0}
+.stage canvas{display:block; width:100% !important; height:100% !important; touch-action:none; outline:none}
+.tag{position:absolute; left:12px; top:10px; right:12px; font:500 13px var(--font-mono); color:var(--fg); pointer-events:none; font-variant-numeric:tabular-nums}
+.hint{position:absolute; left:12px; bottom:10px; font:12px var(--font-mono); color:var(--muted); pointer-events:none}
+aside{display:flex; flex-direction:column; gap:14px; min-width:0}
+.group{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:10px}
+.group h2{margin:0; font-size:.72rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.seg{display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+.seg button{font:inherit; font-size:.9rem; padding:8px 6px; border:0; background:transparent; color:var(--fg); cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--fg); color:var(--panel)}
+.seg button:focus-visible, label:focus-within{outline:2px solid var(--oct); outline-offset:2px}
+label.row{display:grid; grid-template-columns:auto 14px 1fr; align-items:center; gap:10px; cursor:pointer; font-size:.92rem}
+label.row input{margin:0; accent-color:var(--fg)}
+.sw{width:14px; height:14px; border-radius:3px; display:inline-block}
+.sw.c{background:var(--core); border-radius:50%} .sw.t{background:var(--tri)} .sw.e{background:var(--edge)}
+.sw.b{background:var(--bug); border-radius:50%} .sw.to{background:linear-gradient(90deg,var(--tet) 0 50%,var(--oct) 50%)} .sw.r{background:var(--trail)}
+.motor{display:grid; grid-template-columns:30px 1fr 40px; align-items:center; gap:8px; font:12px var(--font-mono); font-variant-numeric:tabular-nums}
+.motor output{text-align:right; color:var(--muted)}
+.slider{display:grid; grid-template-columns:auto 1fr 44px; gap:10px; align-items:center; font-size:.92rem}
+.slider output{font:12px var(--font-mono); color:var(--muted); text-align:right; font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%; accent-color:var(--fg); margin:0}
+.note{font-size:.85rem; color:var(--muted); margin:0}
+table{width:100%; border-collapse:collapse; font-size:.82rem; font-variant-numeric:tabular-nums}
+th,td{text-align:left; padding:4px 3px; border-bottom:1px solid var(--line)}
+th{font-weight:500; color:var(--muted)}
+tr.on td{font-weight:600}
+@media (max-width:840px){ .main{grid-template-columns:minmax(0,1fr)} .stage{max-height:none} }
+@media (prefers-reduced-motion: reduce){ .hint{display:none} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Possibility Space 1</h1>
+    <p>In the closest packing of equal spheres, the 12 spheres around one sphere sit at the corners of a cuboctahedron, Fuller's vector equilibrium. Each of those 12 is in turn the centre of its own vector equilibrium, and so on: no sphere is special. The packing grows in shells of 12, 42, 92 spheres, each a larger cuboctahedron, and is only incomplete at its surface. At every stop, the 12 neighbours of the current centre can jitterbug: from cuboctahedron to icosahedron to octahedron and back, before the centre moves on. Four motors on a tetrahedron at the centre drive the jitterbug, each pulling one of its triangles.</p>
+  </header>
+
+  <div class="main">
+    <div class="stage" id="stage">
+      <span class="tag" id="tag"></span>
+      <span class="hint">drag to rotate · scroll or pinch to zoom · P or space: pause</span>
+    </div>
+
+    <aside>
+      <div class="group">
+        <h2>Animation</h2>
+        <div class="seg" role="group" aria-label="Animation">
+          <button id="mode-move" aria-pressed="true">Move the centre</button>
+          <button id="mode-grow" aria-pressed="false">Grow shells</button>
+        </div>
+        <div class="seg" role="group" aria-label="What drives the jitterbug">
+          <button id="drv-auto" aria-pressed="false">Automatic</button>
+          <button id="drv-motor" aria-pressed="true">Four motors</button>
+        </div>
+        <div id="auto-opts" hidden style="display:flex; flex-direction:column; gap:10px">
+          <label class="row"><input type="checkbox" id="jit" checked><span class="sw t"></span>Jitterbug at every stop</label>
+          <p class="note">At each stop the jitterbug closes from the open cuboctahedron and opens again. How far it closes:</p>
+          <div class="seg" role="group" aria-label="How far each cycle closes">
+            <button id="fold-ico" aria-pressed="false">Halfway: icosahedron</button>
+            <button id="fold-oct" aria-pressed="true">Fully: octahedron</button>
+          </div>
+        </div>
+        <p class="note">The jitterbug is shown as its skeleton. The whole packing deforms with it: around the centre the spheres lie on cuboctahedral shells, and every shell folds like the central one, scaled up, but less the further out it is. Shell n follows by 1 / (1 + ln n): the first shell fully, the second by 59%, the third by 48%. As in Fuller's jitterbug, the eight triangles never change size: they only turn, and the corners move inward toward the centre.</p>
+        <label class="row"><input type="checkbox" id="walk" checked><span class="sw r"></span>Walk: move the centre to a neighbour</label>
+        <label class="row"><input type="checkbox" id="run" checked><span></span>Run</label>
+        <label class="row"><input type="checkbox" id="rot" checked><span></span>Rotate slowly</label>
+        <p class="note">Each sphere is drawn only as its nucleus, its centre point. The spheres themselves would be as large as half the distance between neighbouring nuclei.</p>
+      </div>
+
+      <div class="group">
+        <h2>Four motors</h2>
+        <div class="motor"><span>M1</span><input type="range" id="m0" min="0" max="1000" value="300" aria-label="Motor 1 pull"><output id="o0"></output></div>
+        <div class="motor"><span>M2</span><input type="range" id="m1" min="0" max="1000" value="300" aria-label="Motor 2 pull"><output id="o1"></output></div>
+        <div class="motor"><span>M3</span><input type="range" id="m2" min="0" max="1000" value="300" aria-label="Motor 3 pull"><output id="o2"></output></div>
+        <div class="motor"><span>M4</span><input type="range" id="m3" min="0" max="1000" value="300" aria-label="Motor 4 pull"><output id="o3"></output></div>
+        <label class="row"><input type="checkbox" id="link"><span></span>Couple motors</label>
+        <label class="row"><input type="checkbox" id="breath"><span></span>Animate (breathing)</label>
+        <label class="row"><input type="checkbox" id="weather" checked><span></span>Animate (random)</label>
+        <p class="note">Four motors on the faces of a tetrahedron at the centre each wind a string along one of the four axes, pulling one triangle of the jitterbug. 0 = slack (open), 1 = fully pulled (closed). Strings only pull; the triangles stay rigid, and the structure tends to open by itself. The jitterbug and the whole packing travel with the centre: on each move the shape relaxes and folds again around the new centre.</p>
+        <p class="note" id="motor-read"></p>
+      </div>
+
+      <div class="group">
+        <h2>Show</h2>
+        <label class="row"><input type="checkbox" id="ve" checked><span class="sw t"></span>Vector equilibrium of the centre</label>
+        <label class="row"><input type="checkbox" id="spheres"><span class="sw" style="background:var(--sphere); opacity:.5; border-radius:50%"></span>Spheres around the nuclei (transparent)</label>
+        <label class="row"><input type="checkbox" id="trail" checked><span class="sw r"></span>Path of the centre</label>
+        <label class="row"><input type="checkbox" id="trail-all"><span></span>Remember the whole path (otherwise the last 14 steps)</label>
+        <label class="row"><input type="checkbox" id="truss" checked><span class="sw e"></span>Octet truss (all contacts)</label>
+        <label class="row"><input type="checkbox" id="cells"><span class="sw to"></span>One tetrahedron, one octahedron</label>
+        <p class="note">Lines between all touching centres divide space into tetrahedra and octahedra, two tetrahedra for every octahedron. The cuboctahedra overlap: neighbouring centres share spheres.</p>
+      </div>
+
+      <div class="group">
+        <h2>Shells</h2>
+        <table>
+          <thead><tr><th>Shell</th><th>Spheres</th><th>10n² + 2</th><th>Total</th></tr></thead>
+          <tbody id="shells"></tbody>
+        </table>
+        <p class="note">Fuller's count: each shell around a centre is a cuboctahedron with 10n² + 2 spheres.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const stage = $('stage');
+
+  const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+  camera.position.set(13, 9, 16);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 6; controls.maxDistance = 50;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(5,8,6); scene.add(dl);
+
+  // FCC lattice: integer triples with even sum, scaled by sqrt2 so touching centres are 2 apart (radius 1)
+  const S2 = Math.SQRT2, MAXSHELL = 3;
+  const shellOf = (x,y,z) => Math.max(Math.abs(x), Math.abs(y), Math.abs(z), Math.ceil((Math.abs(x)+Math.abs(y)+Math.abs(z))/2));
+  const pts = [];
+  for (let x=-6;x<=6;x++) for (let y=-6;y<=6;y++) for (let z=-6;z<=6;z++){
+    if ((x+y+z) % 2) continue;
+    const s = shellOf(x,y,z);
+    if (s <= MAXSHELL) pts.push({i:[x,y,z], p:new THREE.Vector3(x,y,z).multiplyScalar(S2), shell:s});
+  }
+  const key = (x,y,z) => x+','+y+','+z;
+  const index = new Map(pts.map((q,k) => [key(...q.i), k]));
+  const NB = [[1,1,0],[1,-1,0],[-1,1,0],[-1,-1,0],[1,0,1],[1,0,-1],[-1,0,1],[-1,0,-1],[0,1,1],[0,1,-1],[0,-1,1],[0,-1,-1]];
+  const neighbours = k => NB.map(d => index.get(key(pts[k].i[0]+d[0], pts[k].i[1]+d[1], pts[k].i[2]+d[2]))).filter(v => v !== undefined);
+
+  const mats = {
+    sphere: new THREE.MeshLambertMaterial(),
+    nb: new THREE.MeshLambertMaterial(),
+    core: new THREE.MeshLambertMaterial(),
+    edge: new THREE.MeshLambertMaterial(),
+    tri: new THREE.MeshBasicMaterial({transparent:true, opacity:0.22, side:THREE.DoubleSide, depthWrite:false}),
+    sq: new THREE.MeshBasicMaterial({transparent:true, opacity:0.08, side:THREE.DoubleSide, depthWrite:false}),
+    line: new THREE.LineBasicMaterial({transparent:true, opacity:0.45}),
+    tet: new THREE.MeshBasicMaterial({transparent:true, opacity:0.45, side:THREE.DoubleSide, depthWrite:false}),
+    oct: new THREE.MeshBasicMaterial({transparent:true, opacity:0.4, side:THREE.DoubleSide, depthWrite:false}),
+    trail: new THREE.MeshLambertMaterial(),
+    bug: new THREE.MeshLambertMaterial(),
+    shellLine: new THREE.LineBasicMaterial({transparent:true, opacity:0.6})
+  };
+  function applyTheme(){
+    const c = n => new THREE.Color(css(n));
+    renderer.setClearColor(c('--panel'));
+    mats.sphere.color = c('--sphere'); mats.nb.color = c('--tri'); mats.core.color = c('--core');
+    mats.edge.color = c('--tri'); mats.tri.color = c('--tri'); mats.sq.color = c('--tri');
+    mats.line.color = c('--edge'); mats.tet.color = c('--tet'); mats.oct.color = c('--oct');
+    mats.trail.color = c('--trail'); mats.bug.color = c('--bug');
+    if (mats.shell) mats.shell.color = c('--sphere');
+    if (mats.motor){ mats.motor.color = c('--motor'); mats.metal.color = c('--metal'); mats.hubTet.color = c('--fg'); mats.string.color = c('--fg'); } mats.shellLine.color = c('--tri');
+  }
+  applyTheme();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch(e){}
+  new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+  const world = new THREE.Group(); scene.add(world);
+  const up = new THREE.Vector3(0,1,0);
+  function rod(p, q, r, mat){
+    const d = new THREE.Vector3().subVectors(q,p), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 10, 1), mat);
+    m.position.copy(p).addScaledVector(d, 0.5); m.scale.set(1, len, 1);
+    m.quaternion.setFromUnitVectors(up, d.normalize()); return m;
+  }
+  function face(list, mat){
+    const g = new THREE.BufferGeometry(); const a = [];
+    list.forEach(t => t.forEach(v => a.push(v.x, v.y, v.z)));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+    return new THREE.Mesh(g, mat);
+  }
+
+  // spheres
+  const NUC = 0.08;   // nucleus radius (a full sphere would be 1)
+  const sphereGeo = new THREE.SphereGeometry(1, 18, 12);
+  const meshes = pts.map(q => { const m = new THREE.Mesh(sphereGeo, mats.sphere); m.position.copy(q.p); world.add(m); return m; });
+  // optional full spheres around the nuclei, very transparent
+  mats.shell = new THREE.MeshLambertMaterial({transparent:true, opacity:0.08, depthWrite:false});
+  mats.shell.color = new THREE.Color(css('--sphere'));
+  const shellGeo = new THREE.SphereGeometry(1, 28, 20);
+  const shells = pts.map(() => { const m = new THREE.Mesh(shellGeo, mats.shell); m.visible = false; world.add(m); return m; });
+  function updateShells(){
+    const on = $('spheres').checked;
+    shells.forEach((s, i) => { const m = meshes[i]; s.visible = on && m.visible; if (!s.visible) return; s.position.copy(m.position); s.scale.setScalar(m.scale.x / NUC); });
+  }
+
+  // cuboctahedron (vector equilibrium) of unit scale: vertices = the 12 neighbour vectors
+  const VEV = NB.map(d => new THREE.Vector3(...d).multiplyScalar(S2));
+  const VE_EDGES = []; for (let a=0;a<12;a++) for (let b=a+1;b<12;b++) if (Math.abs(VEV[a].distanceTo(VEV[b]) - 2) < 1e-6) VE_EDGES.push([a,b]);
+  const VE_TRIS = [[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]].map(n => {
+    const nv = new THREE.Vector3(...n); return VEV.filter(v => Math.abs(v.dot(nv) - 2*S2) < 1e-6);
+  });
+  const VE_SQS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(n => {
+    const nv = new THREE.Vector3(...n); const q = VEV.filter(v => Math.abs(v.dot(nv) - S2) < 1e-6);
+    const c = new THREE.Vector3(...n).multiplyScalar(S2);
+    const u = q[0].clone().sub(c), w = new THREE.Vector3().crossVectors(nv, u);
+    return q.sort((a,b) => Math.atan2(a.clone().sub(c).dot(w), a.clone().sub(c).dot(u)) - Math.atan2(b.clone().sub(c).dot(w), b.clone().sub(c).dot(u)));
+  });
+  // jitterbug: rigid triangles of edge 2; r = 1 cuboctahedron, 1/phi icosahedron, 0 octahedron
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const jverts = r => { const v = 2/Math.sqrt(2*r*r + 2 - 2*r), u = r*v;
+    return [[0,u,v],[0,-u,v],[0,-u,-v],[0,u,-v],[v,0,u],[v,0,-u],[-v,0,-u],[-v,0,u],[u,v,0],[-u,v,0],[-u,-v,0],[u,-v,0]]; };
+  const sToRatio = t => t <= 0.5 ? 1 + (1/PHI - 1)*(t/0.5) : (1/PHI)*(1 - (t - 0.5)/0.5);
+  const J0 = jverts(1);
+  const jIdx = VEV.map(v => J0.findIndex(p => Math.hypot(p[0]-v.x, p[1]-v.y, p[2]-v.z) < 1e-6));
+  // offsets of the 12 neighbours from the centre, in NB order; keepR: scaled so each still touches the centre
+  function jitterOffsets(s, keepR){
+    const J = jverts(sToRatio(s));
+    return jIdx.map(k => { const p = new THREE.Vector3(...J[k]); if (keepR) p.setLength(2); return p; });
+  }
+  const nbJ = new Map(NB.map((d, j) => [key(...d), j]));
+  const triIdx = VE_TRIS.map(T => T.map(v => VEV.indexOf(v)));
+  const sqIdx = VE_SQS.map(Q => Q.map(v => VEV.indexOf(v)));
+  const veGroup = new THREE.Group(); world.add(veGroup);
+  const veRods = VE_EDGES.map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 10, 1), mats.edge); veGroup.add(m); return m; });
+  const triMesh = face(VE_TRIS, mats.tri); veGroup.add(triMesh);
+  const sqMesh = face(VE_SQS.flatMap(q => [[q[0],q[1],q[2]],[q[0],q[2],q[3]]]), mats.sq); veGroup.add(sqMesh);
+  const nodeGeo = new THREE.SphereGeometry(0.08, 18, 12);
+  const nodes = [...Array(13)].map((_, i) => { const m = new THREE.Mesh(nodeGeo, i === 0 ? mats.core : mats.nb); veGroup.add(m); return m; });
+  const tmpV = new THREE.Vector3();
+  function shapeVE(P){
+    nodes[0].position.set(0,0,0); P.forEach((p, j) => nodes[j+1].position.copy(p));
+    VE_EDGES.forEach(([a,b], i) => {
+      const m = veRods[i]; tmpV.subVectors(P[b], P[a]); const len = tmpV.length();
+      m.visible = len > 1e-4; if (!m.visible) return;
+      m.position.copy(P[a]).addScaledVector(tmpV, 0.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(up, tmpV.normalize());
+    });
+    const ta = triMesh.geometry.attributes.position.array; let n = 0;
+    triIdx.forEach(T => T.forEach(i => { ta[n++] = P[i].x; ta[n++] = P[i].y; ta[n++] = P[i].z; }));
+    triMesh.geometry.attributes.position.needsUpdate = true; triMesh.geometry.computeBoundingSphere();
+    const sa = sqMesh.geometry.attributes.position.array; n = 0;
+    sqIdx.forEach(q => [[q[0],q[1],q[2]],[q[0],q[2],q[3]]].forEach(t => t.forEach(i => { sa[n++] = P[i].x; sa[n++] = P[i].y; sa[n++] = P[i].z; })));
+    sqMesh.geometry.attributes.position.needsUpdate = true; sqMesh.geometry.computeBoundingSphere();
+  }
+
+  // ---- four motors: strings from a central tetrahedron pull four triangles -----------
+  const DIRS = [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]].map(d => new THREE.Vector3(...d).normalize());
+  const icoJ = jverts(1/PHI).map(p => new THREE.Vector3(...p));
+  const planeOf = i => Math.floor(i/4);
+  const jtris = [];
+  for (let a=0;a<12;a++) for (let b=a+1;b<12;b++) for (let c=b+1;c<12;c++){
+    const ok = [[a,b],[b,c],[a,c]].every(([i,j]) => Math.abs(icoJ[i].distanceTo(icoJ[j]) - 2) < 1e-6);
+    if (ok && new Set([planeOf(a),planeOf(b),planeOf(c)]).size === 3) jtris.push([a,b,c]);
+  }
+  const cenJ = f => f.reduce((s,i) => s.add(icoJ[i]), new THREE.Vector3()).multiplyScalar(1/3);
+  const pulledJ = DIRS.map(d => jtris.find(f => cenJ(f).normalize().dot(d) > 0.99));
+  const jEdges = []; jtris.forEach(f => { for (let e=0;e<3;e++) jEdges.push([f[e], f[(e+1)%3]]); });
+  const idealJ = t => jverts(sToRatio(t)).map(p => new THREE.Vector3(...p));
+  const triDistJ = t => { const P = idealJ(t); return pulledJ[0].reduce((s,j) => s.add(P[j]), new THREE.Vector3()).multiplyScalar(1/3).length(); };
+  const octaJ = idealJ(1);
+  const joinedJ = new Set(jEdges.map(([a,b]) => Math.min(a,b)+'-'+Math.max(a,b)));
+  const gapJ = [];
+  for (let a=0;a<12;a++) for (let b=a+1;b<12;b++) if (!joinedJ.has(a+'-'+b) && octaJ[a].distanceTo(octaJ[b]) > 1e-3) gapJ.push([a,b]);
+  // same limits as on the Tetrahedral Pull page: strings only pull, the structure tends to open,
+  // corners stay between octahedron and cuboctahedron, triangles cannot pass through each other
+  let motorCache = {key:null, off:null, measured:[0,0,0,0], L:[0,0,0,0]};
+  function motorShape(p){
+    const k = p.map(v => v.toFixed(3)).join(',');
+    if (motorCache.key === k) return motorCache;
+    const mean = p.reduce((a,b) => a+b, 0) / 4;
+    const X = idealJ(mean), L = p.map(triDistJ);
+    const c = new THREE.Vector3(), d = new THREE.Vector3();
+    const edges = () => jEdges.forEach(([a,b]) => { d.subVectors(X[b], X[a]); const l = d.length() || 1e-6; d.multiplyScalar((l-2)/l*0.5); X[a].add(d); X[b].sub(d); });
+    for (let it=0; it<220; it++){
+      X.forEach(v => v.multiplyScalar(1.004));
+      pulledJ.forEach((f, i) => { c.set(0,0,0); f.forEach(j => c.add(X[j])); c.multiplyScalar(1/3); const len = c.length() || 1e-6;
+        if (len > L[i]){ c.multiplyScalar((L[i]-len)/len); f.forEach(j => X[j].add(c)); } });
+      gapJ.forEach(([a,b]) => { d.subVectors(X[b], X[a]); const l = d.length() || 1e-6; if (l < 2){ d.multiplyScalar((l-2)/l*0.5); X[a].add(d); X[b].sub(d); } });
+      X.forEach(v => { const r = v.length(); if (r < Math.SQRT2) v.multiplyScalar(Math.SQRT2/r); else if (r > 2) v.multiplyScalar(2/r); });
+      edges(); edges();
+    }
+    for (let q=0;q<20;q++) edges();
+    const measured = pulledJ.map(f => f.reduce((s,j) => s.add(X[j]), new THREE.Vector3()).multiplyScalar(1/3).length());
+    motorCache = {key:k, off: jIdx.map(jv => X[jv]), measured, L};
+    return motorCache;
+  }
+  const pulledNB = pulledJ.map(f => f.map(jv => jIdx.indexOf(jv)));
+
+  // hub: tetrahedron with a motor on each face (bracket, servo body, grooved spool), inside the skeleton
+  const HUB_R = 0.6, INR = HUB_R/3;
+  const hub = new THREE.Group(); veGroup.add(hub);
+  mats.motor = new THREE.MeshLambertMaterial(); mats.metal = new THREE.MeshLambertMaterial();
+  mats.hubTet = new THREE.MeshBasicMaterial({transparent:true, opacity:0.18, side:THREE.DoubleSide, depthWrite:false});
+  mats.string = new THREE.MeshLambertMaterial();
+  const stringStart = [];
+  {
+    const T = DIRS.map(d => d.clone().multiplyScalar(-HUB_R));
+    hub.add(face([[0,1,2],[0,1,3],[0,2,3],[1,2,3]].map(f => f.map(i => T[i])), mats.hubTet));
+    [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]].forEach(([a,b]) => hub.add(rod(T[a], T[b], 0.014, mats.motor)));
+    const prof = [[0,-0.06],[0.13,-0.06],[0.13,-0.048],[0.072,-0.008],[0.072,0.008],[0.13,0.048],[0.13,0.06],[0,0.06]].map(([r,y]) => new THREE.Vector2(r,y));
+    const spoolGeo = new THREE.LatheGeometry(prof, 40);
+    const BODY = {w:0.22, h:0.26, d:0.2}, zc = INR + 0.02 + BODY.d/2, sy = -(BODY.h/2 + 0.075);
+    DIRS.forEach((dv, i) => {
+      const zA = dv.clone(), faceC = dv.clone().multiplyScalar(INR);
+      const xA = T[(i+1)%4].clone().sub(faceC).normalize(), yA = new THREE.Vector3().crossVectors(zA, xA);
+      const g = new THREE.Group(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA)); hub.add(g);
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.02), mats.metal); br.position.set(0,0,INR+0.01); g.add(br);
+      const bd = new THREE.Mesh(new THREE.BoxGeometry(BODY.w, BODY.h, BODY.d), mats.motor); bd.position.set(0,0,zc); g.add(bd);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.05,16), mats.metal); sh.position.set(0,-BODY.h/2-0.015,zc); g.add(sh);
+      const sp = new THREE.Mesh(spoolGeo, mats.motor); sp.position.set(0, sy, zc); g.add(sp);
+      stringStart.push(xA.clone().multiplyScalar(0.072).addScaledVector(yA, sy).addScaledVector(zA, zc));
+    });
+  }
+  applyTheme();
+  const stringRods = DIRS.map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,1,8,1), mats.string); hub.add(m); return m; });
+  function placeStrings(P, p){
+    DIRS.forEach((dv, i) => {
+      const to = pulledNB[i].reduce((s,j) => s.add(P[j]), new THREE.Vector3()).multiplyScalar(1/3);
+      const from = stringStart[i]; tmpV.subVectors(to, from); const len = tmpV.length();
+      const m = stringRods[i]; m.position.copy(from).addScaledVector(tmpV, 0.5); m.scale.set(0.7 + p[i]*1.3, len, 0.7 + p[i]*1.3);
+      m.quaternion.setFromUnitVectors(up, tmpV.normalize());
+    });
+  }
+
+  // nested shells for the grow mode (cuboctahedra scaled by n)
+  const shellOutlines = [1,2,3].map(n => {
+    const g = new THREE.BufferGeometry(), a = [];
+    VE_EDGES.forEach(([i,j]) => { const p = VEV[i].clone().multiplyScalar(n), q = VEV[j].clone().multiplyScalar(n); a.push(p.x,p.y,p.z,q.x,q.y,q.z); });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+    const l = new THREE.LineSegments(g, mats.shellLine); world.add(l); return l;
+  });
+
+  // octet truss: all contacts within shell 2
+  {
+    const g = new THREE.BufferGeometry(), a = [];
+    var trussPairs = [];
+    pts.forEach((q,k) => neighbours(k).forEach(j => { if (j > k) trussPairs.push([k,j]); }));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(trussPairs.length*6), 3));
+    var truss = new THREE.LineSegments(g, mats.line); world.add(truss);
+  }
+  // one tetrahedron and one octahedron touching the origin
+  const L = (x,y,z) => new THREE.Vector3(x,y,z).multiplyScalar(S2);
+  const cells = new THREE.Group(); world.add(cells);
+  { const T = [L(0,0,0),L(1,1,0),L(1,0,1),L(0,1,1)];
+    cells.add(face([[T[0],T[1],T[2]],[T[0],T[1],T[3]],[T[0],T[2],T[3]],[T[1],T[2],T[3]]], mats.tet));
+    const O = {a:L(0,0,0), b:L(-2,0,0), p:[L(-1,1,0),L(-1,0,1),L(-1,-1,0),L(-1,0,-1)]};
+    const f = []; for (let i=0;i<4;i++){ const p = O.p[i], q = O.p[(i+1)%4]; f.push([O.a,p,q],[O.b,p,q]); }
+    cells.add(face(f, mats.oct)); }
+
+  // path of the centre
+  const trailGroup = new THREE.Group(); world.add(trailGroup);
+  const trail = [];
+  function drawTrail(){
+    trailGroup.clear();
+    for (let k=1;k<trail.length;k++) trailGroup.add(rod(pts[trail[k-1]].p, pts[trail[k]].p, 0.07, mats.trail));
+  }
+
+  // shells table
+  const counts = [1,12,42,92];
+  let tot = 0;
+  $('shells').innerHTML = counts.map((c,n) => { tot += c; return `<tr id="sh${n}"><td>${n === 0 ? 'centre' : n}</td><td>${c}</td><td>${n === 0 ? '—' : 10*n*n+2}</td><td>${tot}</td></tr>`; }).join('');
+
+  // ---- state -------------------------------------------------------------------
+  let mode = 'move';
+  const origin = index.get(key(0,0,0));
+  let centre = origin, prev = null, target = null, moveT = 0, wait = 0;
+  let phase = 'pause', phaseT = 0, js = 0, foldMax = 1, keepR = false, driver = 'motor', wclock = 0;
+  const pulls = () => [0,1,2,3].map(i => $('m'+i).value / 1000);
+  function setDriver(d){ driver = d; $('auto-opts').hidden = d !== 'auto'; $('drv-auto').setAttribute('aria-pressed', d === 'auto'); $('drv-motor').setAttribute('aria-pressed', d === 'motor'); phase = 'pause'; phaseT = 0; js = 0; frame(0); }
+  let growT = 0;
+  trail.push(centre);
+  const ease = x => x<0?0:x>1?1:x*x*(3-2*x);
+
+  function setMode(m){
+    mode = m;
+    $('mode-move').setAttribute('aria-pressed', m === 'move');
+    $('mode-grow').setAttribute('aria-pressed', m === 'grow');
+    centre = origin; prev = null; target = null; moveT = 0; wait = 0.6; growT = 0; phase = 'pause'; phaseT = 0; js = 0;
+    trail.length = 0; trail.push(centre); drawTrail();
+    $('run').checked = true;
+    frame(0);
+  }
+  $('mode-move').addEventListener('click', () => setMode('move'));
+  $('mode-grow').addEventListener('click', () => setMode('grow'));
+  function setFold(v){ foldMax = v; $('fold-ico').setAttribute('aria-pressed', v === 0.5); $('fold-oct').setAttribute('aria-pressed', v === 1); }
+  $('fold-ico').addEventListener('click', () => setFold(0.5));
+  $('drv-auto').addEventListener('click', () => setDriver('auto'));
+  $('drv-motor').addEventListener('click', () => setDriver('motor'));
+  [0,1,2,3].forEach(i => $('m'+i).addEventListener('input', () => {
+    $('weather').checked = false; $('breath').checked = false;
+    if ($('link').checked) [0,1,2,3].forEach(j => $('m'+j).value = $('m'+i).value);
+    if (driver !== 'motor') setDriver('motor');
+  }));
+  $('trail-all').addEventListener('change', () => { if (!$('trail-all').checked && trail.length > 15){ trail.splice(0, trail.length - 15); drawTrail(); } });
+  // the three options are either/or: ticking one unticks the other two
+  const OPTS = ['link','breath','weather'];
+  OPTS.forEach(id => $(id).addEventListener('change', () => { if ($(id).checked) OPTS.forEach(o => { if (o !== id) $(o).checked = false; }); }));
+  $('link').addEventListener('change', () => { if ($('link').checked){ const m = Math.round(pulls().reduce((a,b)=>a+b,0)/4*1000); [0,1,2,3].forEach(j => $('m'+j).value = m); } });
+  $('fold-oct').addEventListener('click', () => setFold(1));
+
+  function pickNext(){
+    const opts = neighbours(centre).filter(j => pts[j].shell <= 2 && j !== prev);
+    return opts[Math.floor(Math.random() * opts.length)];
+  }
+
+  function frame(dt){
+    const size = NUC;
+    truss.visible = $('truss').checked;
+    cells.visible = $('cells').checked;
+    trailGroup.visible = $('trail').checked && mode === 'move';
+
+    if ($('run').checked && ($('weather').checked || $('breath').checked)){
+      wclock += dt;
+      // breathing: all four follow one slow curve. random: a shared drift plus a separate,
+      // never-repeating fluctuation on each motor. Coupled motors take only the shared part.
+      const WF = [[0.53,1.31,0.2],[0.71,1.07,1.9],[0.47,1.53,3.1],[0.89,1.19,4.4]];
+      const breath = $('breath').checked, coupled = $('link').checked;
+      [0,1,2,3].forEach(i => { const [a,b,c2] = WF[i];
+        let v = breath ? 0.5 - 0.42*Math.cos(wclock*2*Math.PI/12) : 0.5 - 0.25*Math.cos(wclock*2*Math.PI/16);
+        if (!breath) v += 0.2*(Math.sin(wclock*a + c2)*0.6 + Math.sin(wclock*b + 2*c2)*0.4);
+        $('m'+i).value = Math.round(Math.min(1, Math.max(0, v))*1000); });
+    }
+    pulls().forEach((v, i) => $('o'+i).textContent = v.toFixed(2));
+    if (mode === 'move'){
+      shellOutlines.forEach(l => l.visible = false);
+      if ($('run').checked){
+        phaseT += dt;
+        const walk = $('walk').checked;
+        if (driver === 'motor' && phase === 'pause'){
+          if (walk && phaseT > 7){ phase = 'go'; phaseT = 0; target = pickNext(); }
+        }
+        else if (phase === 'pause' && phaseT > 0.6){
+          if ($('jit').checked){ phaseT = 0; phase = 'jit'; }
+          else if (walk){ phaseT = 0; phase = 'go'; target = pickNext(); }
+        }
+        else if (phase === 'jit'){
+          const JD = 3 + 3*foldMax;                        // longer cycle when folding further
+          js = foldMax * (1 - Math.cos(2*Math.PI * Math.min(phaseT/JD, 1))) / 2;
+          if (phaseT >= JD){ js = 0; phase = 'hold'; phaseT = 0; }
+        }
+        else if (phase === 'hold' && phaseT > 0.4){ phaseT = 0; if (walk){ phase = 'go'; target = pickNext(); } else phase = 'pause'; }
+        else if (phase === 'go'){
+          moveT = phaseT / 1.2;
+          if (moveT >= 1){ prev = centre; centre = target; target = null; moveT = 0; phase = 'pause'; phaseT = 0; trail.push(centre);
+            if (!$('trail-all').checked && trail.length > 15){ trail.shift(); drawTrail(); }
+            else trailGroup.add(rod(pts[trail[trail.length-2]].p, pts[centre].p, 0.07, mats.trail)); }
+        }
+      }
+      const k = phase === 'go' ? ease(moveT) : 0;
+      const from = pts[centre].p, to = phase === 'go' ? pts[target].p : from;
+      veGroup.position.copy(from).lerp(to, k);
+      veGroup.visible = $('ve').checked;
+      const c = (phase === 'go' && k > 0.5) ? target : centre;
+      const sNow = phase === 'go' ? 0 : js;
+      let off;
+      hub.visible = driver === 'motor';
+      if (driver === 'motor'){
+        const p = pulls(), sol = motorShape(p);
+        const f = phase === 'go' ? Math.abs(1 - 2*k) : 1;     // relax while travelling, fold again at the new centre
+        off = VEV.map((v, j) => v.clone().lerp(sol.off[j], f));
+        placeStrings(off, p);
+        const slack = sol.measured.filter((m,i) => sol.L[i] - m > 0.01).length, stall = sol.measured.filter((m,i) => m - sol.L[i] > 0.01).length;
+        $('motor-read').textContent = `Slack strings: ${slack} · stalled motors: ${stall}`;
+      } else off = jitterOffsets(sNow, keepR);
+      shapeVE(off);
+      // The 13 spheres of the jitterbug are shown only as its skeleton; they fade out smoothly
+      // by their distance from the skeleton's centre, so nothing pops when the centre moves.
+      // The whole packing deforms with the jitterbug: around the centre, the spheres lie on
+      // cuboctahedral shells of size n. Every shell is carried along like the central one:
+      // a sphere on a triangle keeps its place on that (scaled) triangle, a sphere on a square
+      // keeps its place on the (scaled) quadrilateral the square turns into.
+      const ci = pts[c].i;
+      const cp = pts[c].p;
+      const deform = driver === 'motor' || (phase !== 'go' && sNow > 1e-4);
+      const corner = (x,y,z) => off[nbJ.get(key(x,y,z))];
+      const out = new THREE.Vector3();
+      meshes.forEach((m, i) => {
+        const p = pts[i].p;
+        const d = p.distanceTo(veGroup.position);
+        const vis = ease((d - 2.15) / 0.6);
+        m.visible = vis > 0.01;
+        m.scale.setScalar(size * Math.max(vis, 0.001));
+        m.material = mats.sphere;
+        m.position.copy(p);
+        if (!deform) return;
+        const q = pts[i].i, x = q[0]-ci[0], y = q[1]-ci[1], z = q[2]-ci[2];
+        const n = shellOf(x,y,z); if (n === 0) return;
+        const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+        out.set(0,0,0);
+        if (ax + ay + az === 2*n){
+          // on a triangle: barycentric weights from the coordinates
+          const sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1, sz = z < 0 ? -1 : 1;
+          out.addScaledVector(corner(sx,sy,0), 1 - az/n)
+             .addScaledVector(corner(sx,0,sz), 1 - ay/n)
+             .addScaledVector(corner(0,sy,sz), 1 - ax/n);
+        } else {
+          // on a square: bilinear weights inside the diamond
+          const A = ax === n ? 0 : ay === n ? 1 : 2;
+          const B = (A+1)%3, C = (A+2)%3, dd = [x,y,z], sg = dd[A] < 0 ? -1 : 1;
+          const u = (dd[B] + dd[C])/(2*n) + 0.5, v = (dd[C] - dd[B])/(2*n) + 0.5;
+          const cv = (b, c2) => { const t = [0,0,0]; t[A] = sg; t[B] = b; t[C] = c2; return corner(...t); };
+          out.addScaledVector(cv(1,0), u*(1-v)).addScaledVector(cv(0,1), u*v)
+             .addScaledVector(cv(-1,0), (1-u)*v).addScaledVector(cv(0,-1), (1-u)*(1-v));
+        }
+        // logarithmic falloff: the first shell follows fully, further shells less and less
+        const w = 1 / (1 + Math.log(n));
+        tmpV.copy(cp).addScaledVector(out, n);
+        m.position.lerp(tmpV, w);
+      });
+      // readout
+      const r = sToRatio(sNow);
+      const name = sNow < 0.01 ? 'cuboctahedron' : Math.abs(sNow - 0.5) < 0.01 ? 'icosahedron' : sNow > 0.99 ? 'octahedron' : (sNow < 0.5 ? 'cubocta → icosa' : 'icosa → octa');
+      const tri = triIdx[0], edge = off[tri[0]].distanceTo(off[tri[1]]), rad = off[0].length();
+      $('tag').textContent = driver === 'motor'
+        ? `Centre (${ci.join(', ')}) · motors ${pulls().map(v => v.toFixed(2)).join(' ')}` + (phase === 'go' ? ' · moving' : '')
+        : `Centre (${ci.join(', ')}) · ${name} · triangle edge ${edge.toFixed(2)} · distance to centre ${rad.toFixed(2)}`;
+      [0,1,2,3].forEach(n => $('sh'+n).classList.remove('on'));
+    } else {
+      veGroup.visible = false;
+      if ($('run').checked) growT += dt;
+      const period = 1.8, hold = 2.6, cycle = period*4 + hold;
+      const t = growT % cycle;
+      const shown = Math.min(3, Math.floor(t / period));
+      meshes.forEach((m, i) => {
+        const s = pts[i].shell;
+        const appear = s * period + (i % 12) * 0.03;
+        const k = ease((t - appear) / 0.6);
+        m.visible = k > 0;
+        m.position.copy(pts[i].p);
+        m.scale.setScalar(size * Math.max(k, 0.001));
+        m.material = s === 0 ? mats.core : s === shown ? mats.nb : mats.sphere;
+      });
+      shellOutlines.forEach((l, n) => l.visible = $('ve').checked && t > (n+1)*period);
+      const total = counts.slice(0, shown+1).reduce((a,b) => a+b, 0);
+      $('tag').textContent = shown === 0 ? 'Centre' : `Shell ${shown}: ${counts[shown]} spheres (10·${shown}² + 2) · ${total} in all`;
+      [0,1,2,3].forEach(n => $('sh'+n).classList.toggle('on', n === shown));
+    }
+  }
+
+  function updateTruss(){
+    if (!truss.visible) return;
+    const a = truss.geometry.attributes.position.array; let n = 0;
+    trussPairs.forEach(([i,j]) => { const p = meshes[i].position, q = meshes[j].position; a[n++]=p.x; a[n++]=p.y; a[n++]=p.z; a[n++]=q.x; a[n++]=q.y; a[n++]=q.z; });
+    truss.geometry.attributes.position.needsUpdate = true; truss.geometry.computeBoundingSphere();
+  }
+  ['ve','trail','truss','cells'].forEach(id => $(id).addEventListener('input', () => frame(0)));
+
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce){ $('run').checked = false; $('rot').checked = false; growT = 7.2; }
+
+  let saved = null;
+  function toggleAll(){
+    const running = $('run').checked || $('rot').checked;
+    if (running){ saved = {run:$('run').checked, rot:$('rot').checked}; $('run').checked = false; $('rot').checked = false; }
+    else { $('run').checked = saved ? saved.run : true; $('rot').checked = saved ? saved.rot : true; }
+  }
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.addEventListener('pointerdown', () => { try { renderer.domElement.focus({preventScroll:true}); } catch(_){} });
+  window.addEventListener('keydown', e => {
+    const isP = e.key === 'p' || e.key === 'P' || e.code === 'KeyP';
+    const isSpace = e.code === 'Space' || e.key === ' ';
+    if (!isP && !isSpace) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (isSpace && /INPUT|BUTTON|TEXTAREA|SELECT/.test(tag)) return;
+    e.preventDefault(); toggleAll();
+  }, true);
+
+  function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(stage); resize();
+
+  wait = 0.8; frame(0);
+  let last = performance.now(), spin = 0;
+  (function loop(now){
+    requestAnimationFrame(loop);
+    const dt = Math.min((now - last)/1000, 0.05); last = now;
+    frame(dt); updateTruss(); updateShells();
+    if ($('rot').checked){ spin += 0.003; world.rotation.y = spin; }
+    controls.update(); renderer.render(scene, camera);
+  })(performance.now());
+})();
+</script>
+
+</body>
+</html>
