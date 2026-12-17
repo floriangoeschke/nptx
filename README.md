@@ -62,6 +62,8 @@ Full credits: [CREDITS.md](CREDITS.md).
 
 ## Animations
 
+[![Possibility Space 1: the jitterbug inside closest sphere packing, with the octet truss around it](docs/img/possibility-space-1.gif)](https://floriangoeschke.github.io/nptx/animations/possibility-space-1.html)
+
 [Possibility Space 1](https://floriangoeschke.github.io/nptx/animations/possibility-space-1.html):
 an interactive study of the jitterbug inside closest sphere packing, driven
 by four motors on a central tetrahedron. More in
