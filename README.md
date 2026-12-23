@@ -1,8 +1,7 @@
 # NPTX
 
-NPTX is a responsive, shape-shifting kinetic audio architecture in which
-physical and sonic transformation are intertwined. Its transformation can
-be set off by human and non-human actants alike.
+NPTX is a jitterbug feedback sculpture that can be accessed by Miguel Angel
+Crozzoli's *Weathering* app.
 
 By **Florian Goeschke**.
 
@@ -43,7 +42,7 @@ Firmware: `firmware/`. Sound: `sc/`.
 
 ## The Weathering app
 
-The sculpture is run by **Weathering**, an app by **Miguel Angel
+The sculpture can be run by **Weathering**, an app by **Miguel Angel
 Crozzoli** ([mCrozzoli/weathering](https://github.com/mCrozzoli/weathering)),
 which this repository is forked from and adapts for NPTX. Crozzoli designed
 its data handling, algorithms, software and firmware. A sensor box measures
@@ -59,15 +58,6 @@ them. Readings are kept in `~/.weathering/shows/`, one folder per show.
 - Protocol between app and boards: [docs/PROTOCOL.md](docs/PROTOCOL.md)
 
 Full credits: [CREDITS.md](CREDITS.md).
-
-## Animations
-
-[![Possibility Space 1: the jitterbug inside closest sphere packing, with the octet truss around it](docs/img/possibility-space-1.gif)](https://floriangoeschke.github.io/nptx/animations/possibility-space-1.html)
-
-[Possibility Space 1](https://floriangoeschke.github.io/nptx/animations/possibility-space-1.html):
-an interactive study of the jitterbug inside closest sphere packing, driven
-by four motors on a central tetrahedron. More in
-[docs/animations](docs/animations/README.md).
 
 ## Notes
 
